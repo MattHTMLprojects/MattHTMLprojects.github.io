@@ -23,6 +23,8 @@
         }
 
 
+
+
         textarea { width: 100%; height: 200px; background: #1e1e1e; color: #4ade80; border: 1px solid #444; padding: 10px; font-family: monospace; border-radius: 4px; font-size: 13px; resize: vertical; box-sizing: border-box; }
         .btn-action { background: #0e639c; color: white; border: none; padding: 10px; cursor: pointer; border-radius: 4px; font-weight: bold; }
         .btn-action:hover { background: #1177bb; }
@@ -42,8 +44,12 @@
 <body>
 
 
+
+
     <h1>Vector Paint to SVG Code Pipeline by Matt</h1>
     <div class="instructions">Draw on the left for pure code, or paste shape snippets on the right!</div>
+
+
 
 
     <div class="toolbar" style="flex-direction: column; align-items: stretch; gap: 10px;">
@@ -75,6 +81,8 @@
     
 
 
+
+
     <div class="container" style="display: flex; gap: 20px; width: 100%; box-sizing: border-box;">
         
         <!-- Left Pane: Drawing Canvas -->
@@ -91,6 +99,8 @@
         </div>
 
 
+
+
         <!-- Right Pane: Code Output & Input -->
         <div class="pane" style="flex: 1; display: flex; flex-direction: column; box-sizing: border-box; min-width: 0;">
             <h3>Pure SVG Code</h3>
@@ -98,11 +108,8 @@
             <button class="btn-action" onclick="copyCode()" style="margin-top: 15px;">Copy Wrapped SVG Code</button>
         </div>
 
-
     </div>
     
-
-
 
 
     <!-- ========================================== -->
@@ -124,6 +131,8 @@
             </div>
 
 
+
+
             <!-- Right Column: Label + Example Rally Car Box -->
             <div style="display: flex; flex-direction: column; flex-shrink: 0;">
                 <span style="font-size: 12px; color: #ccc; margin-bottom: 6px; text-align: center;">Example: Rally Car with Green-Screen</span>
@@ -131,39 +140,49 @@
                     <img src="ExampleRallyCar.jpg" alt="Example Rally Car" style="width: 100%; height: 100%; object-fit: cover; image-rendering: pixelated;" />
                 </div>
             </div>
-
-
         </div>
+
+
 
 
         <!-- Size Preset & Format Row (Shrinks Base64 Output Size!) -->
         <div style="display: flex; gap: 10px; margin-top: 15px; align-items: center; flex-wrap: wrap; background: #151515; padding: 10px 15px; border-radius: 6px; border: 1px solid #333; width: 100%; box-sizing: border-box;">
             <span style="font-size: 12px; color: #00FF00; font-weight: bold;">Output Size:</span>
-            <button type="button" onclick="applySpritePreset(64, 128)" style="background:#222; color:#fff; border:1px solid #555; padding:4px 10px; border-radius:4px; cursor:pointer; font-size:12px;">2D Bot (64×128)</button>
-            <button type="button" onclick="applySpritePreset(96, 192)" style="background:#222; color:#fff; border:1px solid #555; padding:4px 10px; border-radius:4px; cursor:pointer; font-size:12px;">Bot HD (96×192)</button>
+
+            <button type="button" onclick="applySpritePreset(400, 400)" style="background:#222; color:#fff; border:1px solid #555; padding:4px 10px; border-radius:4px; cursor:pointer; font-size:12px;">Full HD (400×400)</button>
             <button type="button" onclick="applySpritePreset(200, 200)" style="background:#222; color:#fff; border:1px solid #555; padding:4px 10px; border-radius:4px; cursor:pointer; font-size:12px;">Poster (200×200)</button>
-            <button type="button" onclick="applySpritePreset(48, 48)" style="background:#222; color:#fff; border:1px solid #555; padding:4px 10px; border-radius:4px; cursor:pointer; font-size:12px;">Icon (48×48)</button>
+            <button type="button" onclick="applySpritePreset(96, 192)" style="background:#222; color:#fff; border:1px solid #555; padding:4px 10px; border-radius:4px; cursor:pointer; font-size:12px;">Bot HD (96×192)</button>
+            <button type="button" onclick="applySpritePreset(64, 128)" style="background:#222; color:#fff; border:1px solid #555; padding:4px 10px; border-radius:4px; cursor:pointer; font-size:12px;">2D Bot (64×128)</button>
+            <button type="button" onclick="applySpritePreset(50, 50)" style="background:#222; color:#fff; border:1px solid #555; padding:4px 10px; border-radius:4px; cursor:pointer; font-size:12px;">Icon (50×50)</button>
+
+
+
 
 
             <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 6px; margin-left: auto;">
                 <!-- Top Row: W & H -->
-                <div style="display: flex; align-items: center; gap: 6px;">
-                    <label style="font-size: 12px; color: #aaa;">W:</label>
-                    <input type="number" id="sprite-out-w" value="64" min="8" max="512" onchange="reprocessLastSprite()" style="width: 55px; background: #222; color: #fff; border: 1px solid #444; padding: 4px 6px; border-radius: 4px; font-family: monospace; font-size: 12px;" />
-                    <label style="font-size: 12px; color: #aaa;">H:</label>
-                    <input type="number" id="sprite-out-h" value="128" min="8" max="512" onchange="reprocessLastSprite()" style="width: 55px; background: #222; color: #fff; border: 1px solid #444; padding: 4px 6px; border-radius: 4px; font-family: monospace; font-size: 12px;" />
-                </div>
+  <!-- Top Row: W & H -->
+<div style="display: flex; align-items: center; gap: 6px;">
+    <label style="font-size: 12px; color: #aaa;">W:</label>
+    <input type="number" id="sprite-out-w" value="400" min="8" max="512" onchange="reprocessLastSprite()" style="width: 55px; background: #222; color: #fff; border: 1px solid #444; padding: 4px 6px; border-radius: 4px; font-family: monospace; font-size: 12px;" />
+    <label style="font-size: 12px; color: #aaa;">H:</label>
+    <input type="number" id="sprite-out-h" value="400" min="8" max="512" onchange="reprocessLastSprite()" style="width: 55px; background: #222; color: #fff; border: 1px solid #444; padding: 4px 6px; border-radius: 4px; font-family: monospace; font-size: 12px;" />
+</div>
+
                 <!-- Bottom Row: Q & Format -->
                 <div style="display: flex; align-items: center; gap: 6px;">
                     <label for="sprite-out-quality" style="font-size: 12px; color: #aaa;" title="Compression Quality (1-100)">Quality :</label>
-                    <input type="number" id="sprite-out-quality" value="85" min="1" max="100" onchange="reprocessLastSprite()" style="width: 50px; background: #222; color: #4ade80; border: 1px solid #444; padding: 4px 6px; border-radius: 4px; font-family: monospace; font-size: 12px;" />
+                    <input type="number" id="sprite-out-quality" value="75" min="1" max="99" onchange="reprocessLastSprite()" style="width: 50px; background: #222; color: #4ade80; border: 1px solid #444; padding: 4px 6px; border-radius: 4px; font-family: monospace; font-size: 12px;" />
                     <select id="sprite-out-format" onchange="reprocessLastSprite()" style="background: #222; color: #4ade80; border: 1px solid #444; padding: 4px 6px; border-radius: 4px; font-family: monospace; font-size: 12px;">
-                        <option value="image/avif">AVIF (Smallest)</option>
+                        
                         <option value="image/webp" selected>WebP (Fast)</option>
                         <option value="image/png">PNG (Lossless)</option>
                     </select>
                 </div>
             </div>
+
+
+
 
 
 
@@ -184,9 +203,15 @@
 
 
 
+
+
+
+
     
     
     
+
+
 
 
     <script>
@@ -198,6 +223,8 @@
         const strokeWidthInput = document.getElementById('strokeWidth');
 
 
+
+
         let currentTool = 'line';
         let shapes = [];
         let isSyncing = false;
@@ -205,6 +232,8 @@
         let isDrawing = false;
         let startPoint = null;
         let polyPoints = [];
+
+
 
 
         function getValidWidth() {
@@ -215,6 +244,8 @@
             strokeWidthInput.value = val;
             return val;
         }
+
+
 
 
         function setTool(tool) {
@@ -232,9 +263,13 @@
             document.getElementById('toolTip').innerText = toolTips[tool];
 
 
+
+
             resetInteraction();
         }
         
+
+
 
 
         function resetInteraction() {
@@ -245,14 +280,20 @@
         }
 
 
+
+
         svg.addEventListener('mousedown', (e) => {
             // Prevent right-click from interfering with drawing
             if (e.button === 2) return; 
 
 
+
+
             const coords = getSVGCoords(e);
             const currentColor = colorPicker.value;
             const strokeWidth = getValidWidth();
+
+
 
 
             if (currentTool === 'line' || currentTool === 'circle') {
@@ -266,6 +307,8 @@
                 drawPixel(coords.x, coords.y, currentColor, strokeWidth);
             }
         });
+
+
 
 
         // Use Right-Click to finish and lock in your polygon!
@@ -283,11 +326,15 @@
         
 
 
+
+
         svg.addEventListener('mousemove', (e) => {
             if (!isDrawing) return;
             const coords = getSVGCoords(e);
             const currentColor = colorPicker.value;
             const strokeWidth = getValidWidth();
+
+
 
 
             tempLayer.innerHTML = '';
@@ -327,11 +374,15 @@
         });
 
 
+
+
         svg.addEventListener('mouseup', (e) => {
             if (!isDrawing) return;
             const coords = getSVGCoords(e);
             const currentColor = colorPicker.value;
             const strokeWidth = getValidWidth();
+
+
 
 
             if (currentTool === 'line') {
@@ -349,6 +400,8 @@
         });
 
 
+
+
         svg.addEventListener('dblclick', (e) => {
             if (currentTool === 'polygon' && polyPoints.length >= 2) {
                 const pointsStr = polyPoints.map(p => `${p.x},${p.y}`).join(' ');
@@ -360,6 +413,8 @@
         });
 
 
+
+
         function drawPixel(x, y, color, size) {
             const rectSnippet = `<rect x="${x - size / 2}" y="${y - size / 2}" width="${size}" height="${size}" fill="${color}" />`;
             shapes.push(rectSnippet);
@@ -368,11 +423,15 @@
         }
 
 
+
+
         function finishShape() {
             resetInteraction();
             redrawShapes();
             updateCodeOutput();
         }
+
+
 
 
         function getSVGCoords(e) {
@@ -386,6 +445,8 @@
         }
 
 
+
+
         function redrawShapes() {
             shapeLayer.innerHTML = '';
             shapes.forEach(shapeCode => {
@@ -394,6 +455,8 @@
                 shapeLayer.appendChild(tempGroup);
             });
         }
+
+
 
 
         function updateCodeOutput() {
@@ -405,6 +468,8 @@
             codeOutput.value = code.trim();
             isSyncing = false;
         }
+
+
 
 
         function syncFromCode() {
@@ -424,6 +489,8 @@
         }
 
 
+
+
         function clearCanvas() {
             shapes = [];
             resetInteraction();
@@ -431,6 +498,8 @@
             codeOutput.value = '';
             syncFromCode();
         }
+
+
 
 
         function undoLast() {
@@ -441,6 +510,8 @@
         }
 
 
+
+
         function copyCode() {
             const userContent = codeOutput.value;
             const fullSVG = `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 200 200" shape-rendering="crispEdges">
@@ -449,8 +520,12 @@
 ${userContent}
 
 
+
+
   </g>
 </svg>`;
+
+
 
 
             navigator.clipboard.writeText(fullSVG).then(() => {
@@ -459,8 +534,12 @@ ${userContent}
         }
 
 
+
+
          // --- GREEN-SCREEN CHROMA KEY PIPELINE (WITH SIZE & WEBP PRESETS) ---
         let lastUploadedSpriteFile = null;
+
+
 
 
         function applySpritePreset(w, h) {
@@ -470,6 +549,8 @@ ${userContent}
             if (hInput) hInput.value = h;
             reprocessLastSprite();
         }
+
+
 
 
         function reprocessLastSprite() {
@@ -484,8 +565,12 @@ ${userContent}
         }
 
 
+
+
             function handleChromaKeyUpload(file, tolerance = 50) {
             lastUploadedSpriteFile = file;
+
+
 
 
             const wInput = document.getElementById('sprite-out-w');
@@ -494,16 +579,22 @@ ${userContent}
             const fmtSelect = document.getElementById('sprite-out-format');
 
 
-            const targetW = wInput ? Math.min(512, Math.max(8, parseInt(wInput.value, 10) || 64)) : 64;
-            const targetH = hInput ? Math.min(512, Math.max(8, parseInt(hInput.value, 10) || 128)) : 128;
+
+
+const targetW = wInput ? Math.min(512, Math.max(8, parseInt(wInput.value, 10) || 400)) : 400;
+const targetH = hInput ? Math.min(512, Math.max(8, parseInt(hInput.value, 10) || 400)) : 400;
+
             
-            let rawQuality = qInput ? parseInt(qInput.value, 10) : 85;
-            if (isNaN(rawQuality)) rawQuality = 85;
-            rawQuality = Math.min(100, Math.max(1, rawQuality));
+            let rawQuality = qInput ? parseInt(qInput.value, 10) : 75;
+            if (isNaN(rawQuality)) rawQuality = 75;
+            rawQuality = Math.min(99, Math.max(1, rawQuality));
             if (qInput) qInput.value = rawQuality;
             const quality = rawQuality / 100;
 
+
             const mimeType = fmtSelect ? fmtSelect.value : 'image/webp';
+
+
 
 
             const reader = new FileReader();
@@ -516,6 +607,8 @@ ${userContent}
                     const ctx = canvas.getContext('2d');
 
 
+
+
                     // Fit image cleanly inside targetW x targetH while preserving aspect ratio
                     const scale = Math.min(targetW / img.width, targetH / img.height);
                     const w = img.width * scale;
@@ -524,20 +617,30 @@ ${userContent}
                     const y = (targetH - h) / 2;
 
 
+
+
                     ctx.drawImage(img, x, y, w, h);
+
+
 
 
                     const imgData = ctx.getImageData(0, 0, targetW, targetH);
                     const data = imgData.data;
 
 
+
+
                     const scaledTolerance = tolerance * 3.2;
+
+
 
 
                     for (let i = 0; i < data.length; i += 4) {
                         const r = data[i];
                         const g = data[i + 1];
                         const b = data[i + 2];
+
+
 
 
                         const distance = Math.sqrt(
@@ -547,7 +650,11 @@ ${userContent}
                         );
 
 
+
+
                         const isGreenDominant = (g > r + 15) && (g > b + 15);
+
+
 
 
                         if (distance <= scaledTolerance || (isGreenDominant && g > 100 && tolerance > 20)) {
@@ -556,19 +663,20 @@ ${userContent}
                     }
 
 
+
+
                     ctx.putImageData(imgData, 0, 0);
 
 
-                    // Export at preset resolution with automatic fallback if browser lacks AVIF encoding
-                    let activeMime = mimeType;
-                    let transparentDataUrl = canvas.toDataURL(activeMime, quality);
-                    let fallbackNote = '';
 
-                    if (activeMime === 'image/avif' && !transparentDataUrl.startsWith('data:image/avif')) {
-                        activeMime = 'image/webp';
-                        transparentDataUrl = canvas.toDataURL(activeMime, quality);
-                        fallbackNote = ' [AVIF unsupported, used WebP]';
-                    }
+
+                let activeMime = mimeType;
+let transparentDataUrl = canvas.toDataURL(activeMime, quality);
+let fallbackNote = '';
+
+
+
+
 
 
                     // Center inside the 200x200 SVG preview stage
@@ -579,18 +687,25 @@ ${userContent}
                     const dispY = Math.round((200 - dispH) / 2);
 
 
+
+
                     const spriteSvgSnippet = `<image x="${dispX}" y="${dispY}" width="${dispW}" height="${dispH}" href="${transparentDataUrl}" />`;
                     shapes.push(spriteSvgSnippet);
+
+
 
 
                     // Show exact KB weight, format, and quality in the UI
                     const sizeBadge = document.getElementById('base64-size-badge');
                     if (sizeBadge) {
                         const kb = (transparentDataUrl.length / 1024).toFixed(1);
-                        const formatLabel = activeMime.split('/').toUpperCase();
+                        const formatLabel = activeMime.split('/')[1].toUpperCase();
+
                         const qLabel = (activeMime === 'image/png') ? 'Lossless' : `Q${rawQuality}`;
-                        sizeBadge.textContent = `Output: ${targetW}×${targetH} ${formatLabel} (${qLabel}) | ${kb} KB (${transparentDataUrl.length} chars)${fallbackNote}`;
+                        sizeBadge.textContent = `Output: ${targetW}×${targetH} ${formatLabel} (${qLabel}) | ${kb} KB (${transparentDataUrl.length} chars)`;
                     }
+
+
 
 
                     resetInteraction();
@@ -604,10 +719,15 @@ ${userContent}
 
 
 
+
+
+
         document.addEventListener('DOMContentLoaded', () => {
             const chromaFileInput = document.getElementById('chroma-file-input');
             const chromaDropZone = document.getElementById('drop-zone');
             const chromaToleranceInput = document.getElementById('chroma-tolerance');
+
+
 
 
             function getValidTolerance() {
@@ -619,6 +739,8 @@ ${userContent}
                 chromaToleranceInput.value = val; 
                 return val;
             }
+
+
 
 
             if (chromaDropZone && chromaFileInput) {
@@ -641,6 +763,8 @@ ${userContent}
                         handleChromaKeyUpload(e.dataTransfer.files[0], tolerance);
                     }
                 });
+
+
 
 
                 chromaFileInput.addEventListener('change', (e) => {
