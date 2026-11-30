@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <title>Matt Text Editor</title>
+  <title>Matt's Plain Text & HTML Editor</title>
   <style>
     :root {
       --bg-main: #1e1e24;
@@ -19,7 +19,7 @@
       /* Original Dark Theme Syntax Highlight Tokens */
       --token-keyword: #ff79c6;  /* Pink attributes */
       --token-function: #50fa7b; /* Green functions */
-      --token-string: #FFFFCA;   /* Yellow strings */
+      --token-string: #f1fa8c;   /* Yellow strings */
       --token-comment: #6272a4;  /* Blue-gray comments */
       --token-tag: #00d2ff;      /* Deep neon blue HTML tags */
     }
@@ -154,14 +154,18 @@
       font-family: Consolas, monospace;
     }
 
+
     /* Workspace Framing */
     .editor-container {
       position: relative;
       display: flex !important;
       overflow: hidden !important;
       background-color: var(--bg-main);
-      height: calc(100vh - 110px) !important; /* Preserves explicit visible space for the bottom bar */
+      
+      /* FIXED: Shrunk from 110px to 116px to pull the footer ribbon back onto the screen! */
+      height: calc(100vh - 116px) !important; 
     }
+
 
     /* CLEAN THIN LEFT DEADZONE SPACER MARGIN */
     .gutter {
@@ -206,12 +210,18 @@
       pointer-events: none;
     }
 
-    /* Syntax Highlight Colors */
-    .token-keyword  { color: var(--token-keyword) !important; font-weight: bold; }
-    .token-function { color: var(--token-function) !important; }
-    .token-string   { color: var(--token-string) !important; }
-    .token-comment  { color: var(--token-comment) !important; font-style: italic; }
-    .token-tag      { color: var(--token-tag) !important; }
+/* Color Spectrum Engine Definitions */
+.token-string { color: #F5EBA0; }               /* Warm Yellow for Strings */
+.token-comment { color: #008000; font-style: italic; } /* Muted Green for Comments */
+.token-keyword { color: #B563A9; font-weight: bold; } /* Vivid Purple for Control Logic */
+.token-function { color: #a6e22e; }              /* Bright Lime Green for Function Calls */
+.token-number { color: #ae81ff; }                /* Purple/Amethyst for Numbers & Values */
+.token-attr { color: #fd971f; }                  /* Deep Gold/Orange for HTML Attributes */
+.token-tag { color: #66d9ef; }                   /* Neon Electric Blue for HTML Tag Boundaries */
+.token-css-selector { color: #43cae6; }          /* Teal/Turquoise for Stylesheet Classes/IDs */
+.token-md-header { color: #f92672; font-weight: bold; } /* Bold Magenta for Markdown Headers */
+
+
 
     ::selection,
     ::highlight(find-match) {
@@ -276,7 +286,7 @@
     <div class="toolbar-stack">
       <div class="toolbar-row">
         <span id="filename-display">untitled.txt</span>
-        
+        <button type="button" id="theme-btn" onclick="toggleTheme()">Current: Dark Theme</button>
       </div>
 <!-- Replace your old <select> block with this clean static indicator label -->
 <div class="toolbar-row">
@@ -349,107 +359,70 @@ preRange.setEnd(range.startContainer, range.startOffset);
 return preRange.toString().length;
 } catch(e) { return 0; }
 }
+
 // =========================================================================
 // NATIVE REGEX SYNTAX HIGHLIGHTING ENGINE PIPELINE
 // =========================================================================
-// Register the native browser highlight layer keys on boot execution
-if (typeof CSS !== "undefined" && CSS.highlights) {
-  // Clear any existing layers to prevent memory leaks
-  CSS.highlights.delete("keyword-hl");
-  CSS.highlights.delete("function-hl");
-  CSS.highlights.delete("string-hl");
-  CSS.highlights.delete("comment-hl");
-  CSS.highlights.delete("tag-hl");
-}
-
 function runSyntaxHighlighterPipeline() {
   if (!editor) return;
 
-  // 1. EXTRACT PURE RAW PLAIN TEXT (No HTML nodes, no strings mutations)
-  var text = editor.innerText || editor.textContent || "";
+  var text = getEditorText();
+
+  // Preserve your typing cursor selection coordinates cleanly before changes
+  var selection = window.getSelection();
+  var savedOffset = 0;
+  if (selection && selection.rangeCount > 0) {
+    savedOffset = getCaretOffset(editor);
+  }
+
+  // Convert raw characters into clean, safe text entities first to prevent browser crashes
+  var html = text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+  // 1. CORE PROGRAMMING KEYWORDS (Only match raw text keywords OUTSIDE of existing HTML tags)
+  var keywords = /\b(function|var|let|const|return|if|else|for|while|class|typeof|new|import|export|from|as|def|elif|print|in|is|not|and|or|try|except|with|lambda)\b(?![^<]*>)/g;
+  html = html.replace(keywords, '<span class="token-keyword">$1</span>');
+
+  // 2. FUNCTION CALLS (Any named method word directly followed by an opening parenthesis)
+  html = html.replace(/(\b[a-zA-Z0-9_-]+)(?=\()(?![^<]*>)/g, '<span class="token-function">$1</span>');
+
+  // 3. NUMBERS & VALUE LITERALS (Integers, decimals, hex codes, booleans, nulls)
+  html = html.replace(/\b(\d+(?:\.\d+)?|0x[a-fA-F0-9]+|true|false|null|undefined)\b(?![^<]*>)/g, '<span class="token-number">$1</span>');
+
+  // 4. CSS SELECTORS & MARKDOWN HEADERS (Identifies classes/IDs and formatting pound structures)
+  html = html.replace(/([.#][a-zA-Z0-9_-]+)(?=[^{]*\{)(?![^<]*>)/g, '<span class="token-css-selector">$1</span>');
+  html = html.replace(/(^\s*#{1,6}\s+.*$)/gm, '<span class="token-md-header">$1</span>');
+
+  // 5. WEB MARKUP ATTRIBUTES (e.g., class=, id=, href=)
+  html = html.replace(/(\s[a-zA-Z0-9:-]+=)(?![^<]*>)/g, '<span class="token-attr">$1</span>');
+
+  // 6. STRINGS & QUOTES (Double, Single, Template Backticks)
+  // CRITICAL PROTECTION: The lookahead constraint stops it from wrapping class="token-..." properties!
+  html = html.replace(/(?![^<]*>)(("[^"\\]*(?:\\.[^"\\]*)*")|('[^'\\]*(?:\\.[^'\\]*)*')|(`[\s\S]*?`))/g, '<span class="token-string">$1</span>');
+
+  // 7. MULTI-LANGUAGE COMMENTS (HTML comments, JS/CSS line/block, Python hash comments)
+  // CRITICAL PROTECTION: The lookahead constraint prevents matching slashes inside HTML span tags!
+  html = html.replace(/(?![^<]*>)(&lt;!--[\s\S]*?--&gt;|\/\*[\s\S]*?\*\/|\/\/.*|#.*)/g, '<span class="token-comment">$1</span>');
+
+  // 8. HIGHLIGHT HTML TAG BOUNDARIES (Neon Blue Track) - ALWAYS LAST
+  html = html.replace(/(&lt;\/?[a-zA-Z0-9:-]+)/gi, '<span class="token-tag">$1</span>');
+  html = html.replace(/(&gt;)/gi, '<span class="token-tag">$1</span>');
+
+  // Inject the clean text block string directly into the workspace viewport view
+  editor.innerHTML = html;
+
+  // Restore cursor selection location perfectly
+  if (savedOffset > 0) {
+    restoreCaretOffset(editor, savedOffset);
+  }
   
-  if (typeof CSS === "undefined" || !CSS.highlights) {
+  if (typeof updateStatsAndGutter === "function") {
     updateStatsAndGutter(text);
-    return; // Fallback safely if browser engine doesn't support layer highlights
   }
-
-  // Initialize fresh, isolated highlight ranges tracker sets
-  var keywordRanges = [];
-  var functionRanges = [];
-  var stringRanges = [];
-  var commentRanges = [];
-  var tagRanges = [];
-
-  // Find the raw text node container elements inside your typing window safely
-  var textNode = editor.firstChild;
-  if (!textNode || textNode.nodeType !== 3) {
-    // If empty or structure changed, reset text node pointers
-    if (editor.childNodes.length === 0) {
-      editor.appendChild(document.createTextNode(""));
-    }
-    textNode = editor.firstChild;
-  }
-
-  if (textNode && text.length > 0) {
-    // 2. PARSE STRINGS USING REGEX EXPRESSIONS LOCATIONS
-    
-    // Multi-line and Single-line Comments (Orange Track)
-    var commentRegex = /(\/\*[\s\S]*?\*\/)|(?<!:|https?:)(\/\/.*)/g;
-    var match;
-    while ((match = commentRegex.exec(text)) !== null) {
-      var range = document.createRange();
-      range.setStart(textNode, match.index);
-      range.setEnd(textNode, match.index + match[0].length);
-      commentRanges.push(range);
-    }
-
-    // Strings and Quotes (Yellow Track)
-    var stringRegex = /(".*?"|'.*?'|`[\s\S]*?`)/g;
-    while ((match = stringRegex.exec(text)) !== null) {
-      var range = document.createRange();
-      range.setStart(textNode, match.index);
-      range.setEnd(textNode, match.index + match[0].length);
-      stringRanges.push(range);
-    }
-
-    // Structural Programming Keywords (Pink Track)
-    var keywordRegex = /\b(function|var|let|const|return|if|else|for|while|class|typeof|new|true|false)\b/g;
-    while ((match = keywordRegex.exec(text)) !== null) {
-      var range = document.createRange();
-      range.setStart(textNode, match.index);
-      range.setEnd(textNode, match.index + match[0].length);
-      keywordRanges.push(range);
-    }
-
-    // CSS Utility and Native Functions (Green Track)
-    var functionRegex = /(\b[a-zA-Z0-9_-]+)(?=\()/g;
-    while ((match = functionRegex.exec(text)) !== null) {
-      if (["function", "if", "for", "while"].includes(match[1])) continue;
-      var range = document.createRange();
-      range.setStart(textNode, match.index);
-      range.setEnd(textNode, match.index + match[1].length);
-      functionRanges.push(range);
-    }
-
-    // HTML Markup Opening and Closing Boundaries (Neon Blue Track)
-    var tagRegex = /(<\/?[a-zA-Z0-9:-]+)|(&gt;)|(>)/gi;
-    while ((match = tagRegex.exec(text)) !== null) {
-      var range = document.createRange();
-      range.setStart(textNode, match.index);
-      range.setEnd(textNode, match.index + match[0].length);
-      tagRanges.push(range);
-    }
-  }
-
-  // 3. INJECT RANGES DIRECTLY ONTO THE SEPARATE GRAPHICS PAINT LAYER [1]
-  CSS.highlights.set("keyword-hl", new Highlight(...keywordRanges));
-  CSS.highlights.set("function-hl", new Highlight(...functionRanges));
-  CSS.highlights.set("string-hl", new Highlight(...stringRanges));
-  CSS.highlights.set("comment-hl", new Highlight(...commentRanges));
-  CSS.highlights.set("tag-hl", new Highlight(...tagRanges));
-
-  updateStatsAndGutter(text);
 }
+
+
+
+
 
 
 
@@ -515,10 +488,7 @@ editor.focus();
           currentFileName = file.name;
           filenameDisplay.textContent = file.name;
 
-          var ext = file.name.split(".").pop().toLowerCase();
-          syntaxMode.value = (ext === "html" || ext === "htm") ? "html" : "txt-markdown";
-
-          var fileText = await file.text();
+         var fileText = await file.text();
           editor.innerHTML = "";
           editor.textContent = fileText;
           undoStack = [];
@@ -587,87 +557,109 @@ link.download = currentFileName;
 link.click();
 URL.revokeObjectURL(link.href);
 }
+
 // =========================================================================
 // SEARCH & EXTRACTION ALIGNMENT
 // =========================================================================
 function findNextMatch(direction) {
-if (typeof direction === "undefined") direction = 1;
-var query = document.getElementById("find-input").value;
-var status = document.getElementById("find-status");
-if (!query) { status.textContent = "Type something to find."; return false; }
-var text = getEditorText();
-var lowerText = text.toLowerCase();
-var lowerQuery = query.toLowerCase();
-var currentMatches = [];
-var scanPos = 0;
-while ((scanPos = lowerText.indexOf(lowerQuery, scanPos)) !== -1) {
-currentMatches.push(scanPos);
-scanPos += lowerQuery.length;
+  if (typeof direction === "undefined") direction = 1;
+  var query = document.getElementById("find-input").value;
+  var status = document.getElementById("find-status");
+  if (!query) { status.textContent = "Type something to find."; return false; }
+  
+  var text = getEditorText();
+  var lowerText = text.toLowerCase();
+  var lowerQuery = query.toLowerCase();
+  var currentMatches = [];
+  var scanPos = 0;
+  
+  while ((scanPos = lowerText.indexOf(lowerQuery, scanPos)) !== -1) {
+    currentMatches.push(scanPos);
+    scanPos += lowerQuery.length;
+  }
+  
+  if (currentMatches.length === 0) {
+    findActiveIndex = -1;
+    status.textContent = "No matches found.";
+    return false;
+  }
+  
+  if (direction === 1) {
+    findActiveIndex++;
+    if (findActiveIndex >= currentMatches.length) findActiveIndex = 0;
+  } else {
+    findActiveIndex--;
+    if (findActiveIndex < 0) findActiveIndex = currentMatches.length - 1;
+  }
+  
+  var targetOffset = currentMatches[findActiveIndex];
+  var targetEnd = targetOffset + query.length;
+  var globalIndex = 0;
+  var startNode = null, startNodeOffset = 0;
+  var endNode = null, endNodeOffset = 0;
+
+  function walk(node) {
+    if (startNode && endNode) return;
+    if (node.nodeType === 3) {
+      var len = node.length;
+      for (var i = 0; i < len; i++) {
+        if (globalIndex === targetOffset) { startNode = node; startNodeOffset = i; }
+        if (globalIndex === targetEnd) { endNode = node; endNodeOffset = i; break; }
+        globalIndex++;
+      }
+    } else {
+      for (var j = 0; j < node.childNodes.length; j++) walk(node.childNodes[j]);
+    }
+  }
+  
+  walk(editor);
+  
+  if (startNode && !endNode && globalIndex === targetEnd) {
+    endNode = startNode;
+    endNodeOffset = startNode.length;
+  }
+  
+  if (startNode && endNode) {
+    var sel = window.getSelection();
+    var range = document.createRange();
+    range.setStart(startNode, startNodeOffset);
+    range.setEnd(endNode, endNodeOffset);
+    if (typeof CSS !== "undefined" && CSS.highlights) {
+      CSS.highlights.set("find-match", new Highlight(range));
+    }
+    sel.removeAllRanges();
+    sel.addRange(range);
+    
+    var matchLine = text.substring(0, targetOffset).split("\n").length;
+    status.textContent = "Match " + (findActiveIndex + 1) + " of " + currentMatches.length + " (Line " + matchLine + ")";
+    
+    status.textContent = "Match " + (findActiveIndex + 1) + " of " + currentMatches.length + " (Line " + matchLine + ")";
+    
+    // 5. ISOLATED PIXEL MATH SCROLL LOCK
+    setTimeout(function() {
+      var matchRect = range.getBoundingClientRect();
+      var editorRect = editor.getBoundingClientRect();
+      
+      // Determine if the highlighted word sits outside the top or bottom visible bounds of the text pane
+      if (matchRect.top < editorRect.top || matchRect.bottom > editorRect.bottom) {
+        // Calculate the exact target pixel position relative ONLY to the inner scroll content layout
+        var relativeTop = matchRect.top - editorRect.top;
+        
+        // Directly slide the editor's scroll track without letting the browser touch the window layout
+        editor.scrollTop += (relativeTop - (editorRect.height / 2));
+      }
+      
+      var activeField = (document.activeElement && document.activeElement.id === "replace-input")
+        ? document.getElementById("replace-input")
+        : document.getElementById("find-input");
+      if (activeField) activeField.focus();
+    }, 15);
+
+  }
+  return true;
 }
-if (currentMatches.length === 0) {
-findActiveIndex = -1;
-status.textContent = "No matches found.";
-return false;
-}
-if (direction === 1) {
-findActiveIndex++;
-if (findActiveIndex >= currentMatches.length) findActiveIndex = 0;
-} else {
-findActiveIndex--;
-if (findActiveIndex < 0) findActiveIndex = currentMatches.length - 1;
-}
-var targetOffset = currentMatches[findActiveIndex];
-var targetEnd = targetOffset + query.length;
-var globalIndex = 0;
-var startNode = null, startNodeOffset = 0;
-var endNode = null, endNodeOffset = 0;
-function walk(node) {
-if (startNode && endNode) return;
-if (node.nodeType === 3) {
-var len = node.length;
-for (var i = 0; i < len; i++) {
-if (globalIndex === targetOffset) { startNode = node; startNodeOffset = i; }
-if (globalIndex === targetEnd) { endNode = node; endNodeOffset = i; break; }
-globalIndex++;
-}
-} else {
-for (var j = 0; j < node.childNodes.length; j++) walk(node.childNodes[j]);
-}
-}
-walk(editor);
-if (startNode && !endNode && globalIndex === targetEnd) {
-endNode = startNode;
-endNodeOffset = startNode.length;
-}
-if (startNode && endNode) {
-var sel = window.getSelection();
-var range = document.createRange();
-range.setStart(startNode, startNodeOffset);
-range.setEnd(endNode, endNodeOffset);
-if (typeof CSS !== "undefined" && CSS.highlights) {
-CSS.highlights.set("find-match", new Highlight(range));
-}
-sel.removeAllRanges();
-sel.addRange(range);
-var matchLine = text.substring(0, targetOffset).split("\n").length;
-status.textContent = "Match " + (findActiveIndex + 1) + " of " + currentMatches.length + " (Line " + matchLine + ")";
-setTimeout(function() {
-var matchRect = range.getBoundingClientRect();
-var editorRect = editor.getBoundingClientRect();
-if (matchRect.top < editorRect.top || matchRect.bottom > editorRect.bottom) {
-var targetElement = startNode.nodeType === 3 ? startNode.parentElement : startNode;
-if (targetElement && typeof targetElement.scrollIntoView === "function") {
-targetElement.scrollIntoView({ behavior: "auto", block: "center" });
-}
-}
-var activeField = (document.activeElement && document.activeElement.id === "replace-input")
-? document.getElementById("replace-input")
-: document.getElementById("find-input");
-if (activeField) activeField.focus();
-}, 15);
-}
-return true;
-}
+
+
 function handleFindKeydown(event) {
 if (event.key === "Enter") {
 event.preventDefault();
@@ -794,7 +786,11 @@ if (cursorElem) {
 cursorElem.textContent = "Ln " + currentLine + ", Col " + currentCol;
 }
 }
-
+function toggleTheme() {
+document.body.classList.toggle("light-theme");
+var isLight = document.body.classList.contains("light-theme");
+document.getElementById("theme-btn").textContent = isLight ? "Current: Light Theme" : "Current: Dark Theme";
+}
 // =========================================================================
 // PIPELINE ATTACHMENTS
 // =========================================================================
