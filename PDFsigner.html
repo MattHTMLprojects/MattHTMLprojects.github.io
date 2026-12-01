@@ -1,0 +1,847 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PDF Signer</title>
+  <style>
+    * { box-sizing: border-box; user-select: none; }
+    body {
+      margin: 0;
+      font-family: "Tahoma", "Segoe UI", sans-serif;
+      font-size: 12px;
+      background: #808080;
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    /* Classic Title Bar */
+    .xp-titlebar {
+      background: linear-gradient(180deg, #0997ff 0%, #0053ee 8%, #0050ee 40%, #06f 88%, #06f 93%, #005bff 95%, #003dd7 96%, #003dd7 100%);
+      color: #fff;
+      padding: 5px 10px;
+      font-weight: bold;
+      font-size: 13px;
+      text-shadow: 1px 1px #0f1089;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid #003dd7;
+    }
+
+    /* Classic Toolbar */
+    .xp-toolbar {
+      background: #ece9d8;
+      border-bottom: 1px solid #aca899;
+      padding: 5px 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      box-shadow: inset 0 1px 0 #fff;
+    }
+
+    .toolbar-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .xp-sep {
+      width: 2px;
+      height: 22px;
+      border-left: 1px solid #aca899;
+      border-right: 1px solid #fff;
+      margin: 0 2px;
+    }
+
+    .xp-btn {
+      background: linear-gradient(180deg, #ffffff 0%, #ece9d8 85%, #d8d4c0 100%);
+      border: 1px solid #003c74;
+      border-radius: 3px;
+      padding: 4px 10px;
+      font-family: "Tahoma", sans-serif;
+      font-size: 11px;
+      color: #000;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .xp-btn:hover {
+      box-shadow: inset 0 0 2px #f8b330;
+      border-color: #e68b2c;
+    }
+    .xp-btn:active, .xp-btn.active {
+      background: #d6d2c2;
+      box-shadow: inset 1px 1px 2px rgba(0,0,0,0.3);
+      font-weight: bold;
+    }
+    .xp-btn.print-btn {
+      background: linear-gradient(180deg, #e3f7d4 0%, #b6e396 100%);
+      border-color: #2e7d32;
+      font-weight: bold;
+    }
+    .xp-btn.add-sig-btn {
+      background: linear-gradient(180deg, #e0f0ff 0%, #b8d8ff 100%);
+      border-color: #0054e3;
+      font-weight: bold;
+    }
+
+    /* Scrollable Single-Sheet Workspace */
+    .workspace {
+      flex: 1;
+      overflow-y: auto;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 20px;
+    }
+
+    .page-sheet {
+      position: relative;
+      width: 816px;
+      height: 1056px;
+      min-height: 1056px;
+      background: #fff;
+      box-shadow: 4px 4px 10px rgba(0,0,0,0.5);
+    }
+
+    #pdfFrame {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      height: 100%;
+      border: none;
+      display: none;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+
+    #baseCanvas {
+      position: relative;
+      z-index: 1;
+      display: block;
+      width: 100%;
+    }
+
+    /* Interactive Overlay Layer */
+    #overlayLayer {
+      position: absolute;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      pointer-events: none;
+      z-index: 20;
+    }
+    #overlayLayer.active-tool { pointer-events: auto; }
+
+    #tempCanvas {
+      position: absolute;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      pointer-events: none;
+      z-index: 100;
+    }
+    #tempCanvas.drawing {
+      pointer-events: auto;
+      cursor: crosshair;
+    }
+
+    /* Individual Deletable Text & Drawing Boxes */
+    .item-wrapper {
+      position: absolute;
+      border: 1px dashed transparent;
+      pointer-events: auto;
+      cursor: move;
+      padding: 4px;
+    }
+    .item-wrapper::before {
+      content: "";
+      position: absolute;
+      top: -26px;
+      left: -8px;
+      right: -8px;
+      bottom: -8px;
+      z-index: -1;
+    }
+    .item-wrapper:hover, .item-wrapper:focus-within {
+      border-color: #0054e3;
+      z-index: 30;
+    }
+
+    .delete-btn {
+      display: none;
+      position: absolute;
+      top: -14px;
+      right: -14px;
+      width: 24px;
+      height: 24px;
+      background: #d93829;
+      color: #fff;
+      border: 1px solid #7a1208;
+      border-radius: 50%;
+      font-size: 12px;
+      line-height: 20px;
+      text-align: center;
+      padding: 0;
+      cursor: pointer;
+      box-shadow: 1px 1px 4px rgba(0,0,0,0.4);
+      z-index: 50;
+    }
+    .delete-btn:hover {
+      background: #ff1e0a;
+      transform: scale(1.1);
+    }
+    .item-wrapper:hover .delete-btn,
+    .item-wrapper:focus-within .delete-btn { display: block; }
+
+    .text-content {
+      min-width: 70px;
+      min-height: 22px;
+      padding: 3px 6px;
+      font-family: "Tahoma", sans-serif;
+      font-size: 15px;
+      background: transparent;
+      outline: none;
+      cursor: text;
+      user-select: text;
+    }    
+
+.text-content:empty::before {
+      content: attr(data-placeholder);
+      color: #888888;
+      font-style: italic;
+      pointer-events: none;
+    }
+
+
+
+
+    /* Centered Square Signature Popup Modal */
+    .sig-modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.35);
+      z-index: 999;
+      justify-content: center;
+      align-items: center;
+    }
+    .sig-window {
+      width: 380px;
+      background: #ece9d8;
+      border: 3px solid #0054e3;
+      border-radius: 6px 6px 0 0;
+      box-shadow: 4px 4px 14px rgba(0,0,0,0.6);
+    }
+    .sig-pad-area {
+      position: relative;
+      width: 340px;
+      height: 260px;
+      margin: 14px auto 8px auto;
+      border: 1px dashed #0054e3;
+      /* Subtle checkerboard to show transparency without adding a solid background */
+      background-image:
+        linear-gradient(45deg, #e2e2e2 25%, transparent 25%),
+        linear-gradient(-45deg, #e2e2e2 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #e2e2e2 75%),
+        linear-gradient(-45deg, transparent 75%, #e2e2e2 75%);
+      background-size: 16px 16px;
+      background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+      background-color: #f9f9f9;
+    }
+    .sig-baseline {
+      position: absolute;
+      bottom: 52px;
+      left: 20px;
+      right: 20px;
+      border-bottom: 1px dashed #888;
+      pointer-events: none;
+      font-size: 10px;
+      color: #666;
+    }
+    #sigPadCanvas {
+      position: relative;
+      z-index: 2;
+      display: block;
+      cursor: crosshair;
+      background: transparent;
+    }
+    .sig-footer {
+      padding: 10px 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-top: 1px solid #d6d2c2;
+    }
+
+    /* Status Bar */
+    .xp-statusbar {
+      background: #ece9d8;
+      border-top: 1px solid #aca899;
+      padding: 3px 10px;
+      font-size: 11px;
+      color: #333;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    /* Print Rules */
+    @media print {
+      html, body {
+        display: block !important;
+        background: none !important;
+        height: auto !important;
+        min-height: 0 !important;
+        overflow: visible !important;
+        margin: 0 !important;
+        padding: 0 !important;
+      }
+      .xp-titlebar, .xp-toolbar, .xp-statusbar, .delete-btn, .sig-modal-backdrop {
+        display: none !important;
+      }
+
+      #pdfFrame {
+        display: block !important;
+        visibility: visible !important;
+        opacity: 1 !important;
+        width: 8.5in !important;
+        height: 11in !important;
+      }
+
+      .workspace {
+        display: block !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        overflow: visible !important;
+        height: auto !important;
+      }
+      .page-sheet {
+        display: block !important;
+        box-shadow: none !important;
+        margin: 0 auto !important;
+        width: 8.5in !important;
+      }
+      .item-wrapper { border: none !important; }
+      .text-content { background: transparent !important; }
+      @page {
+        size: letter;
+        margin: 0;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Title Bar -->
+  <div class="xp-titlebar">
+    <span>📄 PDF Signer - [Untitled]</span>
+    <span style="font-size:11px; font-weight:normal;">100% Offline • Zero Dependencies</span>
+  </div>
+
+  <!-- Upper-Left Two-Row Toolbar -->
+  <div class="xp-toolbar">
+    <!-- Row 1: Main File, Text, Draw & Sheet Controls -->
+    <div class="toolbar-row">
+      <input type="file" id="fileInput" accept=".pdf,image/png,image/jpeg" hidden>
+      <button class="xp-btn" onclick="document.getElementById('fileInput').click()">📂 Import (PDF / PNG)</button>
+      <button class="xp-btn print-btn" onclick="triggerQuickPrint()">🖨️ Save / Quick Print PDF</button>
+
+      <div class="xp-sep"></div>
+
+      <button id="btnSelect" class="xp-btn active" onclick="setMode('select')">↖️ Select / Move / Delete</button>
+      <button id="btnText" class="xp-btn" onclick="setMode('text')">🔤 Add Text</button>
+      <button id="btnDraw" class="xp-btn" onclick="setMode('draw')">🖌️ Draw</button>
+      <button class="xp-btn" onclick="insertTodaysDate()">📅 Stamp Date</button>
+
+      <div class="xp-sep"></div>
+
+      <label style="font-size:11px;">Color: <input type="color" id="inkColor" value="#0b3d91" style="vertical-align:middle; height:22px; width:30px; padding:0; border:1px solid #7f9db9;"></label>
+      <label style="font-size:11px;">Brush: <input type="range" id="brushSize" min="1" max="14" value="2" style="width:65px; vertical-align:middle;"></label>
+
+        <div class="xp-sep"></div>
+
+       <label style="font-size:11px;">Go to Page:
+        <input type="number" id="pageJumpInput" value="1" max="9999" oninput="handlePageSpinner()" onkeydown="handlePageInputKey(event)" style="width:52px; padding:2px 4px; font-size:11px; text-align:center; border:1px solid #7f9db9;">
+      </label>
+
+
+      <button class="xp-btn" onclick="jumpToPdfPage()">Go</button>
+      <button class="xp-btn" onclick="stepPdfPage(-1)" title="Previous Page">◀</button>
+      <button class="xp-btn" onclick="stepPdfPage(1)" title="Next Page">▶</button>
+
+      <div class="xp-sep"></div>
+
+      <button class="xp-btn" id="btnCreateSig" onclick="openSignatureModal()">✍️ Create Signature</button>
+      <button class="xp-btn add-sig-btn" id="btnAddSig" style="display:none;" onclick="placeSavedSignature()">➕ Add Signature</button>
+    </div>
+  </div>
+
+
+
+
+  <div class="workspace" id="workspace">
+    <div class="page-sheet" id="pageSheet">
+            <iframe id="pdfFrame" scrolling="no"></iframe>
+      <canvas id="baseCanvas" width="816" height="1056"></canvas>
+      <div id="overlayLayer"></div>
+      <canvas id="tempCanvas" width="816" height="1056"></canvas>
+    </div>
+  </div>
+
+  <div class="xp-statusbar">
+    <span id="statusText">Ready. Click "Import" to open a PDF or PNG, or "Create Signature" to draw a reusable signature.</span>
+    <span>Tip: Set Print Margins to "None" & Background Graphics "On" when saving PDF</span>
+  </div>
+
+  <div class="sig-modal-backdrop" id="sigModal">
+    <div class="sig-window">
+      <div class="xp-titlebar">
+        <span>✍️ Create Signature (Transparent Background)</span>
+        <button onclick="closeSignatureModal()" style="background:#d93829; color:#fff; border:1px solid #fff; cursor:pointer; font-weight:bold;">✕</button>
+      </div>
+      <div style="padding: 8px 16px 0 16px; font-size:11px; color:#333; display:flex; justify-content:space-between; align-items:center;">
+        <span>Draw your signature below (uses toolbar Color):</span>
+        <input type="color" id="modalInkSync" value="#0b3d91" title="Change Signature Color" style="height:20px; width:28px; padding:0; border:1px solid #7f9db9;">
+      </div>
+      <div class="sig-pad-area">
+        <div class="sig-baseline">X _______________________________</div>
+        <canvas id="sigPadCanvas" width="340" height="260"></canvas>
+      </div>
+      <div class="sig-footer">
+        <button class="xp-btn" onclick="clearSignaturePad()">🧹 Clear</button>
+        <div style="display:flex; gap:6px;">
+          <button class="xp-btn" style="font-weight:bold;" onclick="finishSignature()">✅ Done</button>
+          <button class="xp-btn" onclick="closeSignatureModal()">Cancel</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+   <script>
+    const fileInput = document.getElementById('fileInput');
+    let pdfFrame = document.getElementById('pdfFrame');
+    const baseCanvas = document.getElementById('baseCanvas');
+    const baseCtx = baseCanvas.getContext('2d');
+    const overlayLayer = document.getElementById('overlayLayer');
+    const tempCanvas = document.getElementById('tempCanvas');
+    const tempCtx = tempCanvas.getContext('2d');
+    const pageSheet = document.getElementById('pageSheet');
+    const statusText = document.getElementById('statusText');
+    const inkColorInput = document.getElementById('inkColor');
+    const modalInkSync = document.getElementById('modalInkSync');
+
+    // Signature Pad Elements
+    const sigModal = document.getElementById('sigModal');
+    const sigPadCanvas = document.getElementById('sigPadCanvas');
+    const sigPadCtx = sigPadCanvas.getContext('2d');
+    const btnAddSig = document.getElementById('btnAddSig');
+
+    let currentMode = 'select';
+    let docType = 'blank';
+    let currentPdfUrl = '';
+    let isDrawing = false;
+    let points = [];
+
+    // Signature Pad State
+    let isSigning = false;
+    let sigPoints = [];
+    let savedSignatureDataUrl = null;
+
+
+    let totalPdfPages = 1;
+
+    // Helper: Scan raw PDF bytes in pure vanilla JS to find exact total page count
+    function detectPdfPageCount(file, callback) {
+      const reader = new FileReader();
+      reader.onload = function(ev) {
+        const text = ev.target.result;
+        // Match all "/Count <number>" entries in PDF Pages dictionary and take the largest
+        const matches = text.match(/\/Count\s+(\d+)/g);
+        let maxPages = 1;
+        if (matches) {
+          matches.forEach(function(m) {
+            const num = parseInt(m.replace(/\/Count\s+/, ''), 10);
+            if (num > maxPages) maxPages = num;
+          });
+        }
+        callback(maxPages);
+      };
+      reader.readAsBinaryString(file);
+    }
+
+
+    // Keep toolbar color picker and signature modal color picker synced
+    inkColorInput.addEventListener('input', function() {
+      modalInkSync.value = inkColorInput.value;
+    });
+    modalInkSync.addEventListener('input', function() {
+      inkColorInput.value = modalInkSync.value;
+    });
+
+    // Initialize blank white sheet (1 page = 1056px)
+    resizeSheet(1056);
+
+    // 1. Import PDF or PNG
+    fileInput.addEventListener('change', function(e) {
+      const file = e.target.files.item(0);
+      if (!file) return;
+
+           if (file.type === 'application/pdf') {
+        docType = 'pdf';
+        currentPdfUrl = URL.createObjectURL(file);
+        pdfFrame.style.display = 'block';
+        baseCanvas.style.display = 'none';
+        document.getElementById('pageJumpInput').value = 1;
+        resizeSheet(1056);
+        pdfFrame.src = currentPdfUrl + '#page=1&toolbar=0&navpanes=0&scrollbar=0';
+
+        detectPdfPageCount(file, function(count) {
+          totalPdfPages = count;
+          statusText.innerText = 'Loaded PDF: ' + file.name + ' (' + totalPdfPages + ' pages total).';
+        });
+      } else if (file.type.startsWith('image/')) {
+        docType = 'image';
+        totalPdfPages = 1;
+        pdfFrame.style.display = 'none';
+        baseCanvas.style.display = 'block';
+        const img = new Image();
+        img.onload = function() {
+          const scaledH = Math.round((img.height / img.width) * 816);
+          resizeSheet(scaledH);
+          baseCtx.fillStyle = '#ffffff';
+          baseCtx.fillRect(0, 0, 816, scaledH);
+          baseCtx.drawImage(img, 0, 0, 816, scaledH);
+          statusText.innerText = 'Loaded Image: ' + file.name + ' (' + img.width + 'x' + img.height + 'px)';
+        };
+        img.src = URL.createObjectURL(file);
+      }
+      fileInput.value = '';
+    });
+
+
+    function resizeSheet(heightPx) {
+      const h = Math.max(1056, Number(heightPx));
+      pageSheet.style.height = h + 'px';
+      pageSheet.style.minHeight = h + 'px';
+      pdfFrame.style.height = h + 'px';
+      baseCanvas.height = h;
+      tempCanvas.height = h;
+      if (docType === 'blank') {
+        baseCtx.fillStyle = '#ffffff';
+        baseCtx.fillRect(0, 0, 816, h);
+      }
+    }
+
+    // Jump to Any Page in a Multi-Page (500+ Page) PDF without blanking the print layer
+    function jumpToPdfPage() {
+      if (docType !== 'pdf' || !currentPdfUrl) return;
+      const pageNum = Math.max(1, parseInt(document.getElementById('pageJumpInput').value, 10) || 1);
+      document.getElementById('pageJumpInput').value = pageNum;
+
+      // Replace the iframe element cleanly so Chrome jumps pages AND keeps the PDF visible during Print
+      const oldFrame = document.getElementById('pdfFrame');
+      const newFrame = document.createElement('iframe');
+      newFrame.id = 'pdfFrame';
+      newFrame.scrolling = 'no';
+      newFrame.style.display = 'block';
+      newFrame.src = currentPdfUrl + '#page=' + pageNum + '&toolbar=0&navpanes=0&scrollbar=0';
+
+      oldFrame.parentNode.replaceChild(newFrame, oldFrame);
+      pdfFrame = newFrame;
+
+      statusText.innerText = 'Viewing Page ' + pageNum + ' — Place your signature or text, then click Save / Quick Print PDF.';
+    }
+
+
+    function stepPdfPage(delta) {
+      const input = document.getElementById('pageJumpInput');
+      const current = parseInt(input.value, 10) || 1;
+      let next = current + delta;
+
+      // Wrap from Page 1 -> Last Page when going down/previous
+      if (next < 1) {
+        next = totalPdfPages;
+      } else if (next > totalPdfPages) {
+        next = 1;
+      }
+
+      input.value = next;
+      jumpToPdfPage();
+    }
+
+    function handlePageInputKey(e) {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        jumpToPdfPage();
+      } else if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        stepPdfPage(-1);
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        stepPdfPage(1);
+      }
+    }
+
+    function handlePageSpinner() {
+      const input = document.getElementById('pageJumpInput');
+      if (input.value === '') return; // Allow user to clear box while typing a page number
+      const val = parseInt(input.value, 10);
+      if (val < 1) {
+        input.value = totalPdfPages;
+        jumpToPdfPage();
+      } else if (val > totalPdfPages && totalPdfPages > 1) {
+        input.value = 1;
+        jumpToPdfPage();
+      }
+    }
+
+
+    // 2. Switch Tools (Keeps PDF iframe locked to outer workspace scrolling)
+    function setMode(mode) {
+      currentMode = mode;
+      document.querySelectorAll('.xp-toolbar .xp-btn').forEach(function(b) {
+        b.classList.remove('active');
+      });
+      overlayLayer.classList.remove('active-tool');
+      tempCanvas.classList.remove('drawing');
+
+      // Keep pdfFrame non-interactive so outer .workspace scrolls PDF + signatures together
+      pdfFrame.style.pointerEvents = 'none';
+
+      if (mode === 'select') document.getElementById('btnSelect').classList.add('active');
+      if (mode === 'text') {
+        document.getElementById('btnText').classList.add('active');
+        overlayLayer.classList.add('active-tool');
+      }
+      if (mode === 'draw') {
+        document.getElementById('btnDraw').classList.add('active');
+        tempCanvas.classList.add('drawing');
+      }
+    }
+
+
+// 3. Create Item Wrapper with Easy-Reach Trash Can
+function createItemWrapper(x, y) {
+const wrapper = document.createElement('div');
+wrapper.className = 'item-wrapper';
+wrapper.style.left = x + 'px';
+wrapper.style.top = y + 'px';
+const delBtn = document.createElement('button');
+delBtn.className = 'delete-btn';
+delBtn.innerHTML = '🗑️';
+delBtn.title = 'Delete';
+delBtn.onclick = function(e) {
+e.stopPropagation();
+wrapper.remove();
+};
+wrapper.appendChild(delBtn);
+makeDraggable(wrapper);
+overlayLayer.appendChild(wrapper);
+return wrapper;
+}
+// 4. Add Transparent Text Box
+    function createTextBoxAt(x, y, text) {
+      const wrapper = createItemWrapper(x, y);
+      const textDiv = document.createElement('div');
+      textDiv.className = 'text-content';
+      textDiv.contentEditable = true;
+      textDiv.style.color = inkColorInput.value;
+
+      if (text === 'Type text here...') {
+        textDiv.setAttribute('data-placeholder', 'Type text here...');
+        textDiv.innerText = '';
+      } else {
+        textDiv.innerText = text;
+      }
+
+      wrapper.appendChild(textDiv);
+      textDiv.focus();
+    }
+
+overlayLayer.addEventListener('click', function(e) {
+if (currentMode !== 'text' || e.target !== overlayLayer) return;
+const rect = overlayLayer.getBoundingClientRect();
+createTextBoxAt(e.clientX - rect.left, e.clientY - rect.top, 'Type text here...');
+setMode('select');
+});
+
+
+function insertTodaysDate() {
+const scrollY = document.getElementById('workspace').scrollTop || 0;
+const today = new Date().toLocaleDateString('en-US');
+createTextBoxAt(120, scrollY + 120, today);
+setMode('select');
+}
+// 5. Create Signature Popup Pad Logic
+function openSignatureModal() {
+modalInkSync.value = inkColorInput.value;
+clearSignaturePad();
+sigModal.style.display = 'flex';
+}
+function closeSignatureModal() {
+sigModal.style.display = 'none';
+}
+function clearSignaturePad() {
+sigPadCtx.clearRect(0, 0, sigPadCanvas.width, sigPadCanvas.height);
+sigPoints = [];
+}
+sigPadCanvas.addEventListener('mousedown', function(e) {
+isSigning = true;
+const rect = sigPadCanvas.getBoundingClientRect();
+const x = e.clientX - rect.left;
+const y = e.clientY - rect.top;
+sigPoints.push({ x: x, y: y });
+sigPadCtx.beginPath();
+sigPadCtx.strokeStyle = inkColorInput.value;
+sigPadCtx.lineWidth = Math.max(2, Number(document.getElementById('brushSize').value));
+sigPadCtx.lineCap = 'round';
+sigPadCtx.lineJoin = 'round';
+sigPadCtx.moveTo(x, y);
+});
+sigPadCanvas.addEventListener('mousemove', function(e) {
+if (!isSigning) return;
+const rect = sigPadCanvas.getBoundingClientRect();
+const x = e.clientX - rect.left;
+const y = e.clientY - rect.top;
+sigPoints.push({ x: x, y: y });
+sigPadCtx.lineTo(x, y);
+sigPadCtx.stroke();
+});
+window.addEventListener('mouseup', function() {
+isSigning = false;
+});
+function finishSignature() {
+if (sigPoints.length < 2) {
+closeSignatureModal();
+return;
+}
+// Trim transparent margins tightly around the drawn signature
+const pad = 8;
+const xs = sigPoints.map(function(p) { return p.x; });
+const ys = sigPoints.map(function(p) { return p.y; });
+const minX = Math.max(0, Math.min.apply(null, xs) - pad);
+const minY = Math.max(0, Math.min.apply(null, ys) - pad);
+const width = Math.min(sigPadCanvas.width - minX, Math.max.apply(null, xs) - minX + pad);
+const height = Math.min(sigPadCanvas.height - minY, Math.max.apply(null, ys) - minY + pad);
+const trimCanvas = document.createElement('canvas');
+trimCanvas.width = Math.max(20, width);
+trimCanvas.height = Math.max(20, height);
+trimCanvas.getContext('2d').drawImage(
+sigPadCanvas,
+minX, minY, trimCanvas.width, trimCanvas.height,
+0, 0, trimCanvas.width, trimCanvas.height
+);
+savedSignatureDataUrl = trimCanvas.toDataURL('image/png');
+btnAddSig.style.display = 'inline-flex';
+closeSignatureModal();
+statusText.innerText = 'Signature saved! Click "+ Add Signature" anytime to drop it onto the document.';
+}
+function placeSavedSignature() {
+if (!savedSignatureDataUrl) return;
+const scrollY = document.getElementById('workspace').scrollTop || 0;
+const wrapper = createItemWrapper(140, scrollY + 140);
+const img = document.createElement('img');
+img.src = savedSignatureDataUrl;
+img.style.display = 'block';
+img.style.pointerEvents = 'none';
+wrapper.appendChild(img);
+setMode('select');
+statusText.innerText = 'Signature added! Drag it into position or hover to delete.';
+}
+// 6. Direct Freehand Drawing on Document
+tempCanvas.addEventListener('mousedown', function(e) {
+if (currentMode !== 'draw') return;
+isDrawing = true;
+points = [];
+const rect = tempCanvas.getBoundingClientRect();
+const x = e.clientX - rect.left;
+const y = e.clientY - rect.top;
+points.push({ x: x, y: y });
+tempCtx.beginPath();
+tempCtx.strokeStyle = inkColorInput.value;
+tempCtx.lineWidth = document.getElementById('brushSize').value;
+tempCtx.lineCap = 'round';
+tempCtx.lineJoin = 'round';
+tempCtx.moveTo(x, y);
+});
+tempCanvas.addEventListener('mousemove', function(e) {
+if (!isDrawing) return;
+const rect = tempCanvas.getBoundingClientRect();
+const x = e.clientX - rect.left;
+const y = e.clientY - rect.top;
+points.push({ x: x, y: y });
+tempCtx.lineTo(x, y);
+tempCtx.stroke();
+});
+window.addEventListener('mouseup', function() {
+if (!isDrawing) return;
+isDrawing = false;
+if (points.length > 1) {
+const pad = Number(document.getElementById('brushSize').value) + 4;
+const xs = points.map(function(p) { return p.x; });
+const ys = points.map(function(p) { return p.y; });
+const minX = Math.max(0, Math.min.apply(null, xs) - pad);
+const minY = Math.max(0, Math.min.apply(null, ys) - pad);
+const width = Math.max(12, Math.max.apply(null, xs) - minX + pad);
+const height = Math.max(12, Math.max.apply(null, ys) - minY + pad);
+const crop = document.createElement('canvas');
+crop.width = width;
+crop.height = height;
+crop.getContext('2d').drawImage(tempCanvas, minX, minY, width, height, 0, 0, width, height);
+const wrapper = createItemWrapper(minX, minY);
+const img = document.createElement('img');
+img.src = crop.toDataURL('image/png');
+img.style.display = 'block';
+img.style.pointerEvents = 'none';
+wrapper.appendChild(img);
+}
+tempCtx.clearRect(0, 0, tempCanvas.width, tempCanvas.height);
+});
+// Drag Logic
+function makeDraggable(el) {
+let offsetX, offsetY, dragging = false;
+el.addEventListener('mousedown', function(e) {
+if (e.target.classList.contains('delete-btn')) return;
+if (e.target.classList.contains('text-content') && document.activeElement === e.target) return;
+dragging = true;
+offsetX = e.clientX - el.offsetLeft;
+offsetY = e.clientY - el.offsetTop;
+});
+window.addEventListener('mousemove', function(e) {
+if (!dragging) return;
+el.style.left = (e.clientX - offsetX) + 'px';
+el.style.top = (e.clientY - offsetY) + 'px';
+});
+window.addEventListener('mouseup', function() { dragging = false; });
+}
+
+// 7. Direct Quick Print to PDF
+    function triggerQuickPrint() {
+      setMode('select');
+      const originalTitle = document.title;
+      document.title = 'untitled';
+
+      if (docType === 'pdf' && pdfFrame) {
+        pdfFrame.style.pointerEvents = 'auto';
+        pdfFrame.style.visibility = 'visible';
+      }
+      setTimeout(function() {
+        window.print();
+        document.title = originalTitle;
+        if (docType === 'pdf' && pdfFrame) {
+          pdfFrame.style.pointerEvents = 'none';
+        }
+      }, 100);
+    }
+
+
+
+
+
+</script></body></html>
+
