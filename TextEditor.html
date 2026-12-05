@@ -1,1098 +1,517 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <title>Matt's Plain Text & HTML Editor</title>
-  <style>
-    :root {
-      --bg-main: #1e1e24;
-      --bg-toolbar: #25262e;
-      --bg-gutter: #16171d;
-      --text-main: #f8f8f2;
-      --text-gutter: #00FF00;
-      --border-color: #323545;
-      --btn-primary: #00ff65;
-      --btn-text: #000000;
-      --text-status: #a4b2c1;
-      --caret-color: #ffffff; /* Solid white blinking cursor */
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Matt's Text Editor</title>
+<style>
+  :root {
+    --bg-main: #141414;
+    --bg-toolbar: #25262e;
+    --bg-gutter: #282828;
+    --text-main: #f8f8f2;
+    --text-matrix: #00ff65;
+    --border-color: #3C3C3C;
+    --text-status: #00FF76;
+  }
 
+  * { box-sizing: border-box; margin: 0; padding: 0; }
 
-      /* Original Dark Theme Syntax Highlight Tokens */
-      --token-keyword: #ff79c6;  /* Pink attributes */
-      --token-function: #50fa7b; /* Green functions */
-      --token-string: #f1fa8c;   /* Yellow strings */
-      --token-comment: #6272a4;  /* Blue-gray comments */
-      --token-tag: #00d2ff;      /* Deep neon blue HTML tags */
-    }
+  html, body {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100dvh;
+    overflow: hidden;
+    font-family: system-ui, -apple-system, sans-serif;
+    background-color: var(--bg-main);
+    color: var(--text-main);
+    display: flex;
+    flex-direction: column;
+  }
 
+  /* Toolbar */
+  .toolbar {
+    background-color: var(--bg-toolbar);
+    border-bottom: 1px solid var(--border-color);
+    padding: 8px 14px;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    user-select: none;
+    flex-shrink: 0;
+  }
 
-    * {
-      box-sizing: border-box;
-    }
+  button {
+    background-color: #2a2b36;
+    color: var(--text-main);
+    border: 1px solid var(--border-color);
+    padding: 5px 10px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 13px;
+  }
 
+  button:hover { background-color: #343646; }
 
-    html, body {
-      height: 100vh !important;
-      overflow: hidden !important;
-      margin: 0 !important;
-      padding: 0 !important;
-      font-family: system-ui, -apple-system, sans-serif;
-      background-color: var(--bg-main);
-      color: var(--text-main);
-    }
+  button.primary {
+    background-color: var(--text-matrix);
+    color: #000000;
+    font-weight: bold;
+    border-color: #00e056;
+  }
 
+  button.primary:hover { background-color: #00e056; }
 
-    /* Top Options Toolbar */
-    .toolbar {
-      background-color: var(--bg-toolbar);
-      border-bottom: 1px solid var(--border-color);
-      padding: 8px 16px;
-      display: flex;
-      align-items: center;
-      gap: 16px;
-      user-select: none;
-      z-index: 10;
-      position: relative;
-    }
+  .checkbox-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    font-weight: bold;
+    cursor: pointer;
+    margin-left: 6px;
+  }
 
+  .checkbox-label input {
+    width: 15px;
+    height: 15px;
+    accent-color: var(--text-matrix);
+    cursor: pointer;
+  }
 
-    .toolbar-stack {
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-    }
+  #filename-display {
+    font-family: Consolas, monospace;
+    font-weight: bold;
+    font-size: 13px;
+    color: var(--text-matrix);
+    margin-left: auto;
+    max-width: 220px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
 
+  /* Find-Only Bar */
+  .find-bar {
+    background-color: var(--bg-toolbar);
+    border-bottom: 1px solid var(--border-color);
+    padding: 6px 14px;
+    display: none;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+  }
 
-    .toolbar-row {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
+  .find-bar.open { display: flex; }
 
+  .find-bar input {
+    background-color: var(--bg-main);
+    color: var(--text-main);
+    border: 1px solid var(--border-color);
+    padding: 4px 8px;
+    border-radius: 3px;
+    font-size: 13px;
+    font-family: Consolas, monospace;
+    width: 210px;
+    outline: none;
+  }
 
-    .divider {
-      width: 1px;
-      height: 40px;
-      background-color: var(--border-color);
-    }
+  .find-bar input:focus { border-color: var(--text-matrix); }
 
+  #find-status {
+    font-size: 12px;
+    color: var(--text-matrix);
+    font-family: Consolas, monospace;
+  }
 
-    button {
-      background-color: #2a2b36;
-      color: #f8f8f2;
-      border: 1px solid var(--border-color);
-      padding: 5px 12px;
-      border-radius: 4px;
-      cursor: pointer;
-      font-size: 13px;
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-    }
+  /* Workspace */
+  .editor-container {
+    position: relative;
+    display: flex;
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+  }
 
+  .gutter {
+    width: 32px;
+    background-color: var(--bg-gutter);
+    border-right: 1px solid var(--border-color);
+    flex-shrink: 0;
+  }
 
-    button:hover {
-      background-color: #343646;
-    }
+  .editor-stack {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+  }
 
+  #code-backdrop, #code-editor {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    padding: 12px 16px;
+    border: none;
+    outline: none;
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 15px;
+    line-height: 22px;
+    tab-size: 2;
+    white-space: pre-wrap;
+    overflow-wrap: break-word;
+    overflow-y: auto;
+    overflow-x: hidden;
+  }
 
-    button.primary {
-      background-color: var(--btn-primary);
-      color: var(--btn-text);
-      font-weight: bold;
-      border-color: #00e056;
-    }
+  #code-backdrop {
+    background-color: var(--bg-main);
+    color: var(--text-main);
+    pointer-events: none;
+    z-index: 1;
+  }
 
+  #code-editor {
+    background: transparent;
+    color: transparent;
+    caret-color: #ffffff;
+    z-index: 2;
+    resize: none;
+  }
 
-    button.primary:hover {
-      background-color: #00e056;
-    }
+    #code-editor::placeholder { 
+    color: var(--text-matrix); 
+    opacity: 1; 
+  }
 
+  #code-editor::selection {
+    background-color: rgba(0, 255, 0, 0.85);
+    color: transparent;
+  }
 
-    #filename-display {
-      font-family: Consolas, monospace;
-      font-weight: bold;
-      font-size: 14px;
-    }
+  #code-editor.plain-mode {
+    color: var(--text-main);
+    background-color: var(--bg-main);
+  }
+  #code-editor.plain-mode::selection {
+    background-color: #00ff00;
+    color: #000000;
+  }
 
+  /* Your Requested Syntax Colors */
+  .cmt { color: #FFAE40; font-style: italic; } /* BRIGHT ORANGE for Comments */
+  .html { color: #00B7FF; }                    /* Blue for HTML Tags */
+  .kw { color: #CD5DAA; font-weight: bold; }   /* Duller Purple for function, var, CSS, etc. */
+  .str { color: #FFFF89; }                     /* Warm Neutral for Strings */
+  .num { color: #B5CE86; }                     /* Soft Sage for Numbers */
 
-    select {
-      background-color: #2a2b36;
-      color: #f8f8f2;
-      border: 1px solid var(--border-color);
-      padding: 4px 8px;
-      border-radius: 4px;
-      outline: none;
-      font-size: 13px;
-    }
-
-
-    /* Find & Replace Bar */
-    .find-bar {
-      background-color: var(--bg-toolbar);
-      border-bottom: 1px solid var(--border-color);
-      padding: 6px 16px;
-      display: none;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 8px;
-      user-select: none;
-      z-index: 9;
-      position: relative;
-    }
-
-
-    .find-bar.open {
-      display: flex;
-    }
-
-
-    .find-bar input {
-      background-color: var(--bg-main);
-      color: var(--text-main);
-      border: 1px solid var(--border-color);
-      padding: 4px 8px;
-      border-radius: 3px;
-      font-size: 13px;
-      font-family: Consolas, monospace;
-      width: 200px;
-      outline: none;
-    }
-
-
-    .find-bar input:focus {
-      border-color: var(--btn-primary);
-    }
-
-
-    #find-status {
-      font-size: 12px;
-      opacity: 0.85;
-      margin-left: 6px;
-      font-family: Consolas, monospace;
-    }
-
-
-
-
-    /* Workspace Framing */
-    .editor-container {
-      position: relative;
-      display: flex !important;
-      overflow: hidden !important;
-      background-color: var(--bg-main);
-      
-      /* FIXED: Shrunk from 110px to 116px to pull the footer ribbon back onto the screen! */
-      height: calc(100vh - 116px) !important; 
-    }
-
-
-
-
-    /* CLEAN THIN LEFT DEADZONE SPACER MARGIN */
-    .gutter {
-      display: block !important;
-      width: 40px !important;
-      min-width: 40px !important;
-      max-width: 40px !important;
-      background-color: var(--bg-gutter);
-      border-right: 1px solid var(--border-color);
-      user-select: none;
-      flex-shrink: 0 !important;
-      overflow: hidden !important;
-      position: sticky !important;
-      left: 0 !important;
-      top: 0 !important;
-      height: 100% !important;
-      z-index: 1 !important;
-    }
-
-
-    /* MAIN EDITING COMPONENT SCROLLBOX */
-    #code-editor {
-      flex: 1 !important;
-      height: 100% !important;
-      padding: 12px 16px !important; /* Clean uniform wrapping text padding */
-      font-family: Consolas, "Courier New", monospace;
-      font-size: 15px;
-      line-height: 22px;
-      color: var(--text-main);
-      caret-color: var(--caret-color) !important; /* Forces crisp white cursor */
-      outline: none;
-      tab-size: 2;
-      overflow-y: scroll !important;
-      overflow-x: auto !important;
-      white-space: pre-wrap !important;
-      overflow-wrap: break-word !important;
-      word-break: normal !important;
-    }
-
-
-    #code-editor:empty::before {
-      content: "Start typing or paste text here...";
-      color: var(--text-gutter);
-      pointer-events: none;
-    }
-
-
-/* Color Spectrum Engine Definitions */
-.token-string { color: #F5EBA0; }               /* Warm Yellow for Strings */
-.token-comment { color: #008000; font-style: italic; } /* Muted Green for Comments */
-.token-keyword { color: #B563A9; font-weight: bold; } /* Vivid Purple for Control Logic */
-.token-function { color: #a6e22e; }              /* Bright Lime Green for Function Calls */
-.token-number { color: #ae81ff; }                /* Purple/Amethyst for Numbers & Values */
-.token-attr { color: #fd971f; }                  /* Deep Gold/Orange for HTML Attributes */
-.token-tag { color: #66d9ef; }                   /* Neon Electric Blue for HTML Tag Boundaries */
-.token-css-selector { color: #43cae6; }          /* Teal/Turquoise for Stylesheet Classes/IDs */
-.token-md-header { color: #f92672; font-weight: bold; } /* Bold Magenta for Markdown Headers */
-
-
-
-
-
-
-    ::selection,
-    ::highlight(find-match) {
-      background-color: #00ff65 !important;
-      color: #000000 !important;
-    }
-
-
-    /* Real-Time Metrics Footer Ribbon Dashboard */
-    .status-bar {
-      background-color: var(--bg-gutter);
-      color: var(--text-status);
-      font-size: 12px;
-      padding: 4px 16px;
-      display: flex;
-      justify-content: space-between;
-      user-select: none;
-      border-top: 1px solid var(--border-color);
-      height: 24px;
-      position: relative;
-      z-index: 12;
-    }
-
-
-    .status-group {
-      display: flex;
-      gap: 18px;
-    }
-  </style>
+  /* Footer */
+  .status-bar {
+    background-color: var(--bg-gutter);
+    color: var(--text-status);
+    font-size: 12px;
+    padding: 4px 14px;
+    display: flex;
+    justify-content: space-between;
+    border-top: 1px solid var(--border-color);
+    flex-shrink: 0;
+  }
+</style>
 </head>
-
 <body>
 
+  <input type="file" id="fallback-open" style="display:none" accept=".txt,.html,.htm,.js,.css,.md,.json,text/*">
 
-  <input type="file" id="file-input" style="display: none;">
-
-
-  <!-- Main Multi-Tier Option Navigation Toolbar -->
   <div class="toolbar">
-    <div class="toolbar-stack">
-      <div class="toolbar-row">
-        <button type="button" onclick="newFile()">📄 New</button>
-        <button type="button" onclick="openLocalFile()">📂 Open</button>
-      </div>
-      <div class="toolbar-row">
-        <button type="button" class="primary" onclick="saveFile()">💾 Save</button>
-        <button type="button" onclick="saveFileAs()">📥 Save As</button>
-      </div>
-    </div>
-
-
-    <div class="divider"></div>
-
-
-    <div class="toolbar-stack">
-      <div class="toolbar-row">
-        <button type="button" onclick="copyText()">📋 Copy</button>
-        <button type="button" onclick="pasteText()">📌 Paste</button>
-        <button type="button" onclick="undoText()">↩ Undo</button>
-
-      </div>
-      <div class="toolbar-row">
-        <button type="button" onclick="goToLinePrompt()">🖱 Go To</button>
-        <button type="button" onclick="toggleFindBar()">🔍 Find & Replace</button>
-      </div>
-    </div>
-
-
-    <div class="divider"></div>
-
-
-    <div class="toolbar-stack">
-      <div class="toolbar-row">
-        <span id="filename-display">untitled.txt</span>
-        
-      </div>
-<!-- Replace your old <select> block with this clean static indicator label -->
-<div class="toolbar-row">
-  <span id="status-mode" style="font-size: 13px; font-weight: bold; color: var(--text-status);">Matt's Plain Text / HTML Editor</span>
-</div>
-
-
-    </div>
+    <button type="button" onclick="newFile()">New</button>
+    <button type="button" onclick="openFile()">Open</button>
+    <button type="button" class="primary" onclick="saveFile()">Save</button>
+    <button type="button" onclick="saveAs('.txt')">Save .txt</button>
+    <button type="button" onclick="saveAs('.html')">Save .html</button>
+    <button type="button" onclick="toggleFind()">Find</button>
+    <label class="checkbox-label">
+      <input type="checkbox" id="syntax-toggle" onchange="toggleSyntax()">
+      <span>Syntax</span>
+    </label>
+    <span id="filename-display">untitled.txt</span>
   </div>
 
-
-  <!-- Collapsible Interactive Search Panel -->
   <div class="find-bar" id="find-bar">
-    <select id="find-mode" onchange="updateFindMode()">
-      <option value="find" selected>Find Next</option>
-      <option value="replace">Find and Replace</option>
-      <option value="replaceAll">Find and Replace All</option>
-    </select>
-
-
-    <input type="text" id="find-input" placeholder="Find text..." onkeydown="handleFindKeydown(event)">
-    <input type="text" id="replace-input" placeholder="Replace with..." style="display: none;" onkeydown="handleFindKeydown(event)">
-
-
-    <button type="button" id="find-action-btn" onclick="executeFindAction(event)">Find Next</button>
-    <button type="button" onclick="event.preventDefault(); findNextMatch(-1)">▲</button>
-    <button type="button" onclick="event.preventDefault(); findNextMatch(1)">▼</button>
-    <button type="button" onclick="toggleFindBar()">✖</button>
+    <input type="text" id="find-input" placeholder="Find text..." onkeydown="handleFindKey(event)">
+    <button type="button" onclick="findStep(1)">Next</button>
+    <button type="button" onclick="findStep(-1)">Prev</button>
+    <button type="button" onclick="toggleFind()">✖</button>
     <span id="find-status"></span>
   </div>
 
-
-  <!-- Workspace Frame Setup -->
   <div class="editor-container">
-    <div class="gutter" id="line-numbers"></div>
-    <div id="code-editor" contenteditable="true" spellcheck="false"></div>
-  </div>
+    <div class="gutter"></div>
+    <div class="editor-stack">
+      <pre id="code-backdrop" aria-hidden="true"></pre>
+      <textarea id="code-editor" class="plain-mode" spellcheck="false" placeholder="Start typing..."></textarea>
 
-
-  <!-- Real-Time Metrics Footer Ribbon Dashboard -->
-  <div class="status-bar">
-    <div id="status-mode">Rich Text / Markdown (.txt)</div>
-    <div class="status-group">
-      <span id="status-cursor">Ln 1, Col 1</span>
-      <span id="status-counts">Lines: 1 | Words: 0 | Chars: 0</span>
     </div>
   </div>
 
+  <div class="status-bar">
+    <span id="status-info">Ln 1, Col 1 | Chars: 0</span>
+  </div>
 
-  <script>
-    // Universal App State Pointers
-    var currentFileHandle = null;
-    var currentFileName = "untitled.txt";
-    var lastRecordedText = "";
-    var undoStack = [];
-    var findActiveIndex = -1;
+<script>
+  const editor = document.getElementById('code-editor');
+  const backdrop = document.getElementById('code-backdrop');
+  const syntaxToggle = document.getElementById('syntax-toggle');
+  const filenameDisplay = document.getElementById('filename-display');
+  const fallbackInput = document.getElementById('fallback-open');
+  const findBar = document.getElementById('find-bar');
+  const findInput = document.getElementById('find-input');
+  const findStatus = document.getElementById('find-status');
+  const statusInfo = document.getElementById('status-info');
 
+  let fileHandle = null;
+  let currentName = 'untitled.txt';
+  let renderQueued = false;
+  const hasFS = 'showOpenFilePicker' in window;
 
-    var editor = document.getElementById("code-editor");
-    var lineNumbers = document.getElementById("line-numbers");
-    var filenameDisplay = document.getElementById("filename-display");
-    var syntaxMode = document.getElementById("syntax-mode");
-
-
-    // Unified Clean Text Extraction
-    function getEditorText() {
-      if (!editor) return "";
-var text = editor.innerText || editor.textContent || "";
-return text.split("\r\n").join("\n");
-}
-function getCaretOffset(element) {
-var sel = window.getSelection();
-if (!sel || sel.rangeCount === 0) return 0;
-var range = sel.getRangeAt(0);
-var preRange = range.cloneRange();
-preRange.selectNodeContents(element);
-try {
-preRange.setEnd(range.startContainer, range.startOffset);
-return preRange.toString().length;
-} catch(e) { return 0; }
-}
+  // Ultra-lean single-pass regex (zero backtracking, zero lag)
+  const rx = new RegExp(
+    '(&lt;!--[\\s\\S]*?--&gt;|\\/\\*[\\s\\S]*?\\*\\/|\\/\\/[^\\r\\n]*|#[^\\r\\n]*)|' +
+    '("(?:\\\\.|[^"\\r\\n\\\\])*"|\'(?:\\\\.|[^\'\\r\\n\\\\])*\'|`(?:\\\\.|[^`\\\\])*`)|' +
+    '(&lt;\\/?[a-zA-Z0-9-]+|&gt;)|' +
+    '\\b(function|var|let|const|return|if|else|for|while|class|import|export|from|def|print|true|false|null|color|background|display|flex|width|height|margin|padding|border|font)\\b|' +
+    '\\b(\\d+(?:\\.\\d+)?)\\b',
+    'gm'
+  );
 
 
-// =========================================================================
-// NATIVE REGEX SYNTAX HIGHLIGHTING ENGINE PIPELINE
-// =========================================================================
-function runSyntaxHighlighterPipeline() {
-  if (!editor) return;
-
-
-  var text = getEditorText();
-
-
-  // Preserve your typing cursor selection coordinates cleanly before changes
-  var selection = window.getSelection();
-  var savedOffset = 0;
-  if (selection && selection.rangeCount > 0) {
-    savedOffset = getCaretOffset(editor);
+  function highlight(text) {
+    return text
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(rx, (m, cmt, str, html, kw, num) => {
+        if (cmt)  return `<span class="cmt">${cmt}</span>`;
+        if (str)  return `<span class="str">${str}</span>`;
+        if (html) return `<span class="html">${html}</span>`;
+        if (kw)   return `<span class="kw">${kw}</span>`;
+        if (num)  return `<span class="num">${num}</span>`;
+        return m;
+      });
   }
 
-
-  // Convert raw characters into clean, safe text entities first to prevent browser crashes
-  var html = text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-
-
-  // 1. CORE PROGRAMMING KEYWORDS (Only match raw text keywords OUTSIDE of existing HTML tags)
-  var keywords = /\b(function|var|let|const|return|if|else|for|while|class|typeof|new|import|export|from|as|def|elif|print|in|is|not|and|or|try|except|with|lambda)\b(?![^<]*>)/g;
-  html = html.replace(keywords, '<span class="token-keyword">$1</span>');
-
-
-  // 2. FUNCTION CALLS (Any named method word directly followed by an opening parenthesis)
-  html = html.replace(/(\b[a-zA-Z0-9_-]+)(?=\()(?![^<]*>)/g, '<span class="token-function">$1</span>');
-
-
-  // 3. NUMBERS & VALUE LITERALS (Integers, decimals, hex codes, booleans, nulls)
-  html = html.replace(/\b(\d+(?:\.\d+)?|0x[a-fA-F0-9]+|true|false|null|undefined)\b(?![^<]*>)/g, '<span class="token-number">$1</span>');
-
-
-  // 4. CSS SELECTORS & MARKDOWN HEADERS (Identifies classes/IDs and formatting pound structures)
-  html = html.replace(/([.#][a-zA-Z0-9_-]+)(?=[^{]*\{)(?![^<]*>)/g, '<span class="token-css-selector">$1</span>');
-  html = html.replace(/(^\s*#{1,6}\s+.*$)/gm, '<span class="token-md-header">$1</span>');
-
-
-  // 5. WEB MARKUP ATTRIBUTES (e.g., class=, id=, href=)
-  html = html.replace(/(\s[a-zA-Z0-9:-]+=)(?![^<]*>)/g, '<span class="token-attr">$1</span>');
-
-
-  // 6. STRINGS & QUOTES (Double, Single, Template Backticks)
-  // CRITICAL PROTECTION: The lookahead constraint stops it from wrapping class="token-..." properties!
-  html = html.replace(/(?![^<]*>)(("[^"\\]*(?:\\.[^"\\]*)*")|('[^'\\]*(?:\\.[^'\\]*)*')|(`[\s\S]*?`))/g, '<span class="token-string">$1</span>');
-
-
-  // 7. MULTI-LANGUAGE COMMENTS (HTML comments, JS/CSS line/block, Python hash comments)
-  // CRITICAL PROTECTION: The lookahead constraint prevents matching slashes inside HTML span tags!
-  html = html.replace(/(?![^<]*>)(&lt;!--[\s\S]*?--&gt;|\/\*[\s\S]*?\*\/|\/\/.*|#.*)/g, '<span class="token-comment">$1</span>');
-
-
-  // 8. HIGHLIGHT HTML TAG BOUNDARIES (Neon Blue Track) - ALWAYS LAST
-  html = html.replace(/(&lt;\/?[a-zA-Z0-9:-]+)/gi, '<span class="token-tag">$1</span>');
-  html = html.replace(/(&gt;)/gi, '<span class="token-tag">$1</span>');
-
-
-  // Inject the clean text block string directly into the workspace viewport view
-  editor.innerHTML = html;
-
-
-  // Restore cursor selection location perfectly
-  if (savedOffset > 0) {
-    restoreCaretOffset(editor, savedOffset);
-  }
-  
-  if (typeof updateStatsAndGutter === "function") {
-    updateStatsAndGutter(text);
-  }
-}
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-function restoreCaretOffset(element, offset) {
-var sel = window.getSelection();
-if (!sel) return;
-var range = document.createRange();
-var currentOffset = 0;
-var nodeFound = false;
-function traverse(node) {
-if (nodeFound) return;
-if (node.nodeType === 3) {
-if (currentOffset + node.length >= offset) {
-range.setStart(node, offset - currentOffset);
-range.setEnd(node, offset - currentOffset);
-nodeFound = true;
-}
-currentOffset += node.length;
-} else {
-for (var i = 0; i < node.childNodes.length; i++) traverse(node.childNodes[i]);
-}
-}
-traverse(element);
-if (nodeFound) {
-sel.removeAllRanges();
-sel.addRange(range);
-}
-}
-// =========================================================================
-// DISK OPERATIONS Lifecycle
-// =========================================================================
-function newFile() {
-if (confirm("Create a new file? Any unsaved changes will be lost.")) {
-currentFileHandle = null;
-currentFileName = "untitled.txt";
-filenameDisplay.textContent = currentFileName;
-editor.innerHTML = "";
-lastRecordedText = "";
-undoStack = [];
-updateStatsAndGutter("");
-updateCursorStatus();
-editor.focus();
-}
-}
-
-
-    async function openLocalFile() {
-      if (window.showOpenFilePicker) {
-        try {
-          var pickerHandles = await window.showOpenFilePicker({
-            types: [{
-              description: "Text & HTML Files",
-              accept: {
-                "text/plain": [".txt", ".md", ".log", ".csv"],
-                "text/html": [".html", ".htm"]
-              }
-            }]
-          });
-          if (!pickerHandles || pickerHandles.length === 0) return;
-          
-          // FIXED: Standard bracket array index extracts the file handle natively
-          currentFileHandle = pickerHandles[0]; 
-          var file = await currentFileHandle.getFile();
-          currentFileName = file.name;
-          filenameDisplay.textContent = file.name;
-
-
-         var fileText = await file.text();
-          editor.innerHTML = "";
-          editor.textContent = fileText;
-          undoStack = [];
-          lastRecordedText = fileText;
-
-
-          runSyntaxHighlighterPipeline();
-          updateCursorStatus();
-          return;
-        } catch (err) {
-          if (err.name === "AbortError") return;
-          console.error("Open File Error: ", err);
-        }
+  // Non-blocking render so typing NEVER waits or freezes
+  function scheduleRender() {
+    if (renderQueued) return;
+    renderQueued = true;
+    requestAnimationFrame(() => {
+      renderQueued = false;
+      if (syntaxToggle.checked) {
+        backdrop.innerHTML = highlight(editor.value) + (editor.value.endsWith('\n') ? ' ' : '');
       }
-      document.getElementById("file-input").click();
+      updateStats();
+    });
+  }
+
+  function toggleSyntax() {
+    const on = syntaxToggle.checked;
+    editor.classList.toggle('plain-mode', !on);
+    backdrop.style.display = on ? 'block' : 'none';
+    if (on) {
+      backdrop.scrollTop = editor.scrollTop;
+      scheduleRender();
     }
-
-
-
-
-
-
-async function saveFile() {
-var content = getEditorText();
-if (currentFileHandle && currentFileHandle.createWritable) {
-try {
-var writable = await currentFileHandle.createWritable();
-await writable.write(content);
-await writable.close();
-filenameDisplay.textContent = currentFileName + " ✓ Saved";
-setTimeout(function() { filenameDisplay.textContent = currentFileName; }, 1500);
-return;
-} catch (err) { console.error("Save failed: ", err); }
-}
-await saveFileAs();
-}
-
-var isSaving = false;
-async function saveFileAs() {
-  if (isSaving) return;
-  isSaving = true;
-  try {
-    var content = getEditorText();
-    if (window.showSaveFilePicker) {
-      try {
-        var handle = await window.showSaveFilePicker({
-          suggestedName: currentFileName || "untitled.txt",
-          excludeAcceptAllOption: false,
-          types: [{
-            description: "Text & HTML Files (*.txt, *.html)",
-            accept: { "text/plain": [".txt", ".html", ".htm"] }
-          }]
-        });
-        currentFileHandle = handle;
-        currentFileName = handle.name;
-        filenameDisplay.textContent = handle.name;
-        if (syntaxMode) {
-          var ext = handle.name.split(".").pop().toLowerCase();
-          syntaxMode.value = (ext === "html" || ext === "htm") ? "html" : "txt-markdown";
-        }
-        var writable = await handle.createWritable();
-        await writable.write(content);
-        await writable.close();
-        filenameDisplay.textContent = currentFileName + " ✓ Saved";
-        setTimeout(function() { filenameDisplay.textContent = currentFileName; }, 1500);
-        return;
-      } catch (err) {
-        if (err.name === "AbortError") return;
-      }
-    }
-    var fileName = prompt("Save file as:", currentFileName || "untitled.txt");
-    if (!fileName) return;
-    currentFileName = fileName;
-    filenameDisplay.textContent = currentFileName;
-    var blob = new Blob([content], { type: "text/plain;charset=utf-8" });
-    var link = document.createElement("a");
-    link.href = URL.createObjectURL(blob);
-    link.download = currentFileName;
-    link.click();
-    URL.revokeObjectURL(link.href);
-  } finally {
-    isSaving = false;
   }
-}
 
-// =========================================================================
-// CLIPBOARD & UNDO OPERATIONS
-// =========================================================================
-function recordUndoState() {
-  var currentText = getEditorText();
-  if (currentText !== lastRecordedText) {
-    undoStack.push(lastRecordedText);
-    if (undoStack.length > 100) undoStack.shift();
-    lastRecordedText = currentText;
+
+  function updateStats() {
+    const val = editor.value;
+    const before = val.slice(0, editor.selectionStart).split('\n');
+    statusInfo.textContent = `Ln ${before.length}, Col ${before[before.length - 1].length + 1} | Chars: ${val.length}`;
   }
-}
 
-async function copyText() {
-  var sel = window.getSelection();
-  var selectedText = sel ? sel.toString() : "";
-  var textToCopy = selectedText || getEditorText();
-  if (!textToCopy) return;
-  try {
-    await navigator.clipboard.writeText(textToCopy);
-  } catch (err) {
-    var temp = document.createElement("textarea");
-    temp.value = textToCopy;
-    document.body.appendChild(temp);
-    temp.select();
-    document.execCommand("copy");
-    document.body.removeChild(temp);
-  }
-  editor.focus();
-}
-
-async function pasteText() {
-  editor.focus();
-  try {
-    var clipText = await navigator.clipboard.readText();
-    if (!clipText) return;
-    recordUndoState();
-    var sel = window.getSelection();
-    if (sel && sel.rangeCount > 0 && editor.contains(sel.anchorNode)) {
-      var range = sel.getRangeAt(0);
-      range.deleteContents();
-      var textNode = document.createTextNode(clipText);
-      range.insertNode(textNode);
-      range.setStartAfter(textNode);
-      range.setEndAfter(textNode);
-      sel.removeAllRanges();
-      sel.addRange(range);
+  // Find-Only Bar
+  function toggleFind() {
+    const isOpen = findBar.classList.toggle('open');
+    if (isOpen) {
+      const selected = editor.value.slice(editor.selectionStart, editor.selectionEnd);
+      if (selected && !selected.includes('\n')) findInput.value = selected;
+      findInput.focus();
+      findInput.select();
     } else {
-      editor.textContent += clipText;
-    }
-    runSyntaxHighlighterPipeline();
-    recordUndoState();
-    updateCursorStatus();
-  } catch (err) {
-    alert("Clipboard paste blocked by browser permissions. Please press Ctrl+V (or Cmd+V) directly in the editor.");
-  }
-}
-
-function undoText() {
-  if (undoStack.length === 0) return;
-  var previousText = undoStack.pop();
-  lastRecordedText = previousText;
-  editor.textContent = previousText;
-  runSyntaxHighlighterPipeline();
-  restoreCaretOffset(editor, previousText.length);
-  updateCursorStatus();
-  editor.focus();
-}
-
-
-// =========================================================================
-// SEARCH & EXTRACTION ALIGNMENT
-// =========================================================================
-function findNextMatch(direction) {
-  if (typeof direction === "undefined") direction = 1;
-  var query = document.getElementById("find-input").value;
-  var status = document.getElementById("find-status");
-  if (!query) { status.textContent = "Type something to find."; return false; }
-  
-  var text = getEditorText();
-  var lowerText = text.toLowerCase();
-  var lowerQuery = query.toLowerCase();
-  var currentMatches = [];
-  var scanPos = 0;
-  
-  while ((scanPos = lowerText.indexOf(lowerQuery, scanPos)) !== -1) {
-    currentMatches.push(scanPos);
-    scanPos += lowerQuery.length;
-  }
-  
-  if (currentMatches.length === 0) {
-    findActiveIndex = -1;
-    status.textContent = "No matches found.";
-    return false;
-  }
-  
-  if (direction === 1) {
-    findActiveIndex++;
-    if (findActiveIndex >= currentMatches.length) findActiveIndex = 0;
-  } else {
-    findActiveIndex--;
-    if (findActiveIndex < 0) findActiveIndex = currentMatches.length - 1;
-  }
-  
-  var targetOffset = currentMatches[findActiveIndex];
-  var targetEnd = targetOffset + query.length;
-  var globalIndex = 0;
-  var startNode = null, startNodeOffset = 0;
-  var endNode = null, endNodeOffset = 0;
-
-
-  function walk(node) {
-    if (startNode && endNode) return;
-    if (node.nodeType === 3) {
-      var len = node.length;
-      for (var i = 0; i < len; i++) {
-        if (globalIndex === targetOffset) { startNode = node; startNodeOffset = i; }
-        if (globalIndex === targetEnd) { endNode = node; endNodeOffset = i; break; }
-        globalIndex++;
-      }
-    } else {
-      for (var j = 0; j < node.childNodes.length; j++) walk(node.childNodes[j]);
+      findStatus.textContent = '';
+      editor.focus();
     }
   }
-  
-  walk(editor);
-  
-  if (startNode && !endNode && globalIndex === targetEnd) {
-    endNode = startNode;
-    endNodeOffset = startNode.length;
-  }
-  
-  if (startNode && endNode) {
-    var sel = window.getSelection();
-    var range = document.createRange();
-    range.setStart(startNode, startNodeOffset);
-    range.setEnd(endNode, endNodeOffset);
-    if (typeof CSS !== "undefined" && CSS.highlights) {
-      CSS.highlights.set("find-match", new Highlight(range));
+
+  function handleFindKey(e) {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      findStep(e.shiftKey ? -1 : 1);
+    } else if (e.key === 'Escape') {
+      toggleFind();
     }
-    sel.removeAllRanges();
-    sel.addRange(range);
-    
-    var matchLine = text.substring(0, targetOffset).split("\n").length;
-    status.textContent = "Match " + (findActiveIndex + 1) + " of " + currentMatches.length + " (Line " + matchLine + ")";
-    
-    status.textContent = "Match " + (findActiveIndex + 1) + " of " + currentMatches.length + " (Line " + matchLine + ")";
-    
-    // 5. ISOLATED PIXEL MATH SCROLL LOCK
-    setTimeout(function() {
-      var matchRect = range.getBoundingClientRect();
-      var editorRect = editor.getBoundingClientRect();
-      
-      // Determine if the highlighted word sits outside the top or bottom visible bounds of the text pane
-      if (matchRect.top < editorRect.top || matchRect.bottom > editorRect.bottom) {
-        // Calculate the exact target pixel position relative ONLY to the inner scroll content layout
-        var relativeTop = matchRect.top - editorRect.top;
-        
-        // Directly slide the editor's scroll track without letting the browser touch the window layout
-        editor.scrollTop += (relativeTop - (editorRect.height / 2));
-      }
-      
-      var activeField = (document.activeElement && document.activeElement.id === "replace-input")
-        ? document.getElementById("replace-input")
-        : document.getElementById("find-input");
-      if (activeField) activeField.focus();
-    }, 15);
-
-
   }
-  return true;
-}
 
 
 
+   function findStep(dir) {
+    const query = findInput.value;
+    if (!query) { findStatus.textContent = ''; return; }
 
-function handleFindKeydown(event) {
-  if (event.key === "Enter") {
-    event.preventDefault();
-    event.stopPropagation();
-    if (event.shiftKey) {
-      findNextMatch(-1);
-    } else {
-      executeFindAction(event);
+    const fullText = editor.value;
+    const lowerText = fullText.toLowerCase();
+    const q = query.toLowerCase();
+
+    const matches = [];
+    let pos = 0;
+    while ((pos = lowerText.indexOf(q, pos)) !== -1) {
+      matches.push(pos);
+      pos += q.length;
     }
-  } else if (event.key === "Escape") {
-    event.preventDefault();
-    toggleFindBar();
-  }
-}
 
-
-
-function executeFindAction(event) {
-  if (event) {
-    if (typeof event.preventDefault === "function") event.preventDefault();
-    if (typeof event.stopPropagation === "function") event.stopPropagation();
-  }
-
-  var mode = document.getElementById("find-mode").value;
-  if (mode === "find") {
-    findNextMatch(1);
-    return;
-  }
-
-  var query = document.getElementById("find-input").value;
-  var replaceWith = document.getElementById("replace-input").value;
-  var status = document.getElementById("find-status");
-
-  if (!query) {
-    status.textContent = "Type something to find.";
-    return;
-  }
-
-  var text = getEditorText();
-  var lowerText = text.toLowerCase();
-  var lowerQuery = query.toLowerCase();
-
-  // Find all case-insensitive match positions
-  var matches = [];
-  var pos = 0;
-  while ((pos = lowerText.indexOf(lowerQuery, pos)) !== -1) {
-    matches.push(pos);
-    pos += lowerQuery.length;
-  }
-
-  if (matches.length === 0) {
-    findActiveIndex = -1;
-    status.textContent = "No matches found.";
-    return;
-  }
-
-  if (mode === "replace") {
-    // If no match is currently selected, highlight the first match first
-    if (findActiveIndex < 0 || findActiveIndex >= matches.length) {
-      findNextMatch(1);
+    if (matches.length === 0) {
+      findStatus.textContent = '0 found';
       return;
     }
 
-    var targetIndex = matches[findActiveIndex];
-    recordUndoState();
-    var updatedText =
-      text.substring(0, targetIndex) +
-      replaceWith +
-      text.substring(targetIndex + query.length);
-
-    editor.textContent = updatedText;
-    runSyntaxHighlighterPipeline();
-    recordUndoState();
-    updateCursorStatus();
-
-    // Advance highlight to the next remaining match
-    findActiveIndex--;
-    if (!findNextMatch(1)) {
-      status.textContent = "Replaced 1 occurrence. No more matches.";
+    let matchIndex = 0;
+    if (dir === 1) {
+      matchIndex = matches.findIndex(m => m >= editor.selectionEnd);
+      if (matchIndex === -1) matchIndex = 0;
     } else {
-      status.textContent = "Replaced 1 occurrence. " + status.textContent;
+      for (let i = matches.length - 1; i >= 0; i--) {
+        if (matches[i] < editor.selectionStart) { matchIndex = i; break; }
+      }
+      if (editor.selectionStart <= matches[0]) matchIndex = matches.length - 1;
     }
-  } else if (mode === "replaceAll") {
-    recordUndoState();
-    var result = "";
-    var lastIdx = 0;
-    for (var i = 0; i < matches.length; i++) {
-      result += text.substring(lastIdx, matches[i]) + replaceWith;
-      lastIdx = matches[i] + query.length;
-    }
-    result += text.substring(lastIdx);
 
-    editor.textContent = result;
-    runSyntaxHighlighterPipeline();
-    recordUndoState();
-    updateCursorStatus();
+    const idx = matches[matchIndex];
 
-    findActiveIndex = -1;
-    if (typeof CSS !== "undefined" && CSS.highlights) {
-      CSS.highlights.delete("find-match");
-    }
-    status.textContent = "Replaced " + matches.length + " occurrence" + (matches.length === 1 ? "" : "s") + ".";
+    // 1. Measure TRUE pixel height (even when Syntax is toggled off / display: none)
+    const savedHTML = backdrop.innerHTML;
+    const savedDisplay = backdrop.style.display;
+    backdrop.style.display = 'block';
+    backdrop.style.bottom = 'auto';
+    backdrop.style.height = 'auto';
+    backdrop.textContent = fullText.slice(0, idx);
+    const matchY = backdrop.scrollHeight;
+    backdrop.innerHTML = savedHTML;
+    backdrop.style.height = '';
+    backdrop.style.bottom = '';
+    backdrop.style.display = savedDisplay;
+
+
+
+    // 2. Select the match
+    editor.focus();
+    editor.setSelectionRange(idx, idx + query.length);
+
+    // 3. Apply centered scroll AFTER Chrome's focus jump completes
+    const targetScroll = Math.max(0, matchY - (editor.clientHeight / 2));
+    requestAnimationFrame(() => {
+      editor.scrollTop = targetScroll;
+      backdrop.scrollTop = targetScroll;
+    });
+
+    updateStats();
+    const lineNum = fullText.slice(0, idx).split('\n').length;
+    findStatus.textContent = `${matchIndex + 1} of ${matches.length} (Ln ${lineNum})`;
   }
+
+
+// Events
+editor.addEventListener('input', scheduleRender);
+editor.addEventListener('click', updateStats);
+editor.addEventListener('keyup', updateStats);
+editor.addEventListener('scroll', () => { backdrop.scrollTop = editor.scrollTop; });
+document.addEventListener('keydown', e => {
+if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') { e.preventDefault(); toggleFind(); }
+if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); saveFile(); }
+});
+editor.addEventListener('keydown', e => {
+if (e.key === 'Tab') { e.preventDefault(); document.execCommand('insertText', false, '  '); }
+});
+// File Operations
+function newFile() {
+if (editor.value && !confirm('Clear current text?')) return;
+editor.value = '';
+fileHandle = null;
+currentName = 'untitled.txt';
+filenameDisplay.textContent = currentName;
+scheduleRender();
 }
 
 
 
-
-function toggleFindBar() {
-var bar = document.getElementById("find-bar");
-bar.classList.toggle("open");
-if (bar.classList.contains("open")) {
-var findInput = document.getElementById("find-input");
-findInput.focus();
-findInput.select();
-document.getElementById("find-status").textContent = "";
+async function openFile() {
+if (hasFS) {
+try {
+[fileHandle] = await window.showOpenFilePicker();
+const file = await fileHandle.getFile();
+editor.value = await file.text();
+currentName = file.name;
+filenameDisplay.textContent = currentName;
+scheduleRender();
+} catch (e) {}
 } else {
-if (typeof CSS !== "undefined" && CSS.highlights) CSS.highlights.delete("find-match");
-editor.focus();
+fallbackInput.click();
 }
 }
 
-function updateFindMode() {
-var mode = document.getElementById("find-mode").value;
-var replaceInput = document.getElementById("replace-input");
-var actionBtn = document.getElementById("find-action-btn");
-if (mode === "find") {
-replaceInput.style.display = "none";
-actionBtn.textContent = "Find Next";
-} else {
-replaceInput.style.display = "inline-block";
-actionBtn.textContent = (mode === "replace") ? "Replace" : "Replace All";
-}
-}
-function goToLinePrompt() {
-var text = getEditorText();
-var lines = text.split("\n");
-var input = prompt("Go to line (1 - " + lines.length + "):");
-if (!input) return;
-var target = parseInt(input, 10);
-if (isNaN(target) || target < 1 || target > lines.length) return;
-var charIndex = 0;
-for (var i = 0; i < target - 1; i++) { charIndex += lines[i].length + 1; }
-editor.focus();
-var sel = window.getSelection();
-if (sel) {
-var globalIndex = 0;
-var nodeFound = null, nodeOffset = 0;
-function findNode(node) {
-if (nodeFound) return;
-if (node.nodeType === 3) {
-if (globalIndex + node.length >= charIndex) {
-nodeFound = node;
-nodeOffset = charIndex - globalIndex;
-}
-globalIndex += node.length;
-} else {
-for (var k = 0; k < node.childNodes.length; k++) findNode(node.childNodes[k]);
-}
-}
-findNode(editor);
-if (nodeFound) {
-var range = document.createRange();
-range.setStart(nodeFound, nodeOffset);
-range.setEnd(nodeFound, nodeOffset);
-sel.removeAllRanges();
-sel.addRange(range);
-var rect = range.getBoundingClientRect();
-var edRect = editor.getBoundingClientRect();
-if (rect.top < edRect.top || rect.bottom > edRect.bottom) {
-nodeFound.parentElement.scrollIntoView({ behavior: "auto", block: "center" });
-}
-}
-}
-updateCursorStatus();
-}
-// =========================================================================
-// METRICS REPORTING LIFECYCLE
-// =========================================================================
-function updateStatsAndGutter(text) {
-if (typeof text !== "string" || text === "") {
-text = getEditorText();
-}
-var lines = text.split("\n");
-var lineCount = lines.length;
-var trimmed = text.trim();
-var words = trimmed ? trimmed.split(/\s+/).length : 0;
-var countsElem = document.getElementById("status-counts");
-if (countsElem) {
-countsElem.textContent = "Lines: " + lineCount + " | Words: " + words + " | Chars: " + text.length;
-}
-var modeLabels = {
-"txt-markdown": "Rich Text / Markdown (.txt)",
-"html": "HTML / XML (.html)",
-"uncolored": "Uncolored Plain Text"
-};
-var modeElem = document.getElementById("status-mode");
-if (modeElem && syntaxMode) {
-modeElem.textContent = modeLabels[syntaxMode.value] || "Plain Text";
-}
-}
-// =========================================================================
-// INVISIBLE REAL-TIME POSITION TRACKING
-// =========================================================================
-function updateCursorStatus() {
-var offset = getCaretOffset(editor);
-var text = getEditorText();
-var upToCursor = text.substring(0, offset);
-var lines = upToCursor.split("\n");
-var currentLine = lines.length;
-var lastLineText = lines[lines.length - 1] || "";
-var currentCol = lastLineText.length + 1;
-var cursorElem = document.getElementById("status-cursor");
-if (cursorElem) {
-cursorElem.textContent = "Ln " + currentLine + ", Col " + currentCol;
-}
-}
-
-
-// =========================================================================
-// PIPELINE ATTACHMENTS
-// =========================================================================
-if (editor) {
-  editor.addEventListener("input", function() {
-    recordUndoState();
-    runSyntaxHighlighterPipeline();
-  }, { passive: true });
-  editor.addEventListener("keydown", function(e) {
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !e.shiftKey) {
-      e.preventDefault();
-      undoText();
-    }
-  });
-  editor.addEventListener("click", function() {
-    updateCursorStatus();
-  }, { passive: true });
-  editor.addEventListener("keyup", function(e) {
-    if (e.key.startsWith("Arrow") || e.key === "Home" || e.key === "End") {
-      updateCursorStatus();
-    }
-  }, { passive: true });
-}
-
-
-document.getElementById("file-input").addEventListener("change", function(e) {
-  var file = e.target.files.item(0);
-  if (!file) return;
-  currentFileHandle = null;
-  currentFileName = file.name;
-  filenameDisplay.textContent = file.name;
-  if (syntaxMode) {
-    var ext = file.name.split(".").pop().toLowerCase();
-    syntaxMode.value = (ext === "html" || ext === "htm") ? "html" : "txt-markdown";
-  }
-  var reader = new FileReader();
-  reader.onload = function(event) {
-    editor.innerHTML = "";
-    editor.textContent = event.target.result;
-    undoStack = [];
-    lastRecordedText = event.target.result;
-    runSyntaxHighlighterPipeline();
-    updateCursorStatus();
-  };
-  reader.readAsText(file);
-  this.value = "";
+fallbackInput.addEventListener('change', async e => {
+const file = e.target.files[0];
+if (!file) return;
+editor.value = await file.text();
+currentName = file.name;
+filenameDisplay.textContent = currentName;
+fallbackInput.value = '';
+scheduleRender();
 });
 
 
-// =========================================================================
-// INITIALIZATION & BOTTOM STATUS BAR STARTUP
-// =========================================================================
-updateStatsAndGutter("");
-editor.focus();
+async function saveFile() {
+if (hasFS && fileHandle) {
+try {
+const w = await fileHandle.createWritable();
+await w.write(editor.value);
+await w.close();
+filenameDisplay.textContent = currentName + ' ✓';
+return;
+} catch (e) {}
+}
+saveAs(currentName.endsWith('.html') ? '.html' : '.txt');
+}
 
 
+async function saveAs(ext) {
+const base = currentName.replace(/\.(txt|html|htm)$/i, '') || 'untitled';
+const targetName = base + ext;
+if (hasFS) {
+try {
+const types = ext === '.html'
+? [{ description: 'HTML File', accept: { 'text/html': ['.html'] } }]
+: [{ description: 'Text File', accept: { 'text/plain': ['.txt'] } }];
+fileHandle = await window.showSaveFilePicker({ suggestedName: targetName, types });
+currentName = fileHandle.name;
+await saveFile();
+} catch (e) {}
+} else {
+const name = prompt('Save file as:', targetName);
+if (!name) return;
+currentName = name.endsWith(ext) ? name : name + ext;
+const blob = new Blob([editor.value], { type: ext === '.html' ? 'text/html' : 'text/plain' });
+const a = document.createElement('a');
+a.href = URL.createObjectURL(blob);
+a.download = currentName;
+a.click();
+URL.revokeObjectURL(a.href);
+filenameDisplay.textContent = currentName + ' ✓';
+}
+}
 
-</script></body></html>
+</script>
+</body>
+</html>
