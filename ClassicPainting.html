@@ -212,6 +212,121 @@
       padding: 0 3px;
     }
 
+    /* Resize / Scale Popover */
+    .resize-anchor {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+    }
+
+    .resize-popover {
+      position: fixed;
+      z-index: 9999;
+      display: none;
+      flex-direction: column;
+      gap: 6px;
+      width: 238px;
+      padding: 6px;
+      background: var(--bg-face);
+      color: var(--text);
+      border-top: 2px solid var(--bg-light);
+      border-left: 2px solid var(--bg-light);
+      border-right: 2px solid var(--bg-darker);
+      border-bottom: 2px solid var(--bg-darker);
+      box-shadow: 2px 2px 6px rgba(0, 0, 0, 0.45);
+      font-size: 11px;
+    }
+
+    .resize-popover.open {
+      display: flex;
+    }
+
+    .resize-pop-title {
+      background: var(--navy);
+      color: #ffffff;
+      font-weight: bold;
+      padding: 2px 5px;
+      font-size: 11px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .resize-radio-group {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      padding: 5px 6px;
+      background: var(--bg-face);
+      border-top: 1px solid var(--bg-dark);
+      border-left: 1px solid var(--bg-dark);
+      border-right: 1px solid var(--bg-light);
+      border-bottom: 1px solid var(--bg-light);
+    }
+
+    .resize-radio-option {
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+      cursor: pointer;
+    }
+
+    .resize-radio-top {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-weight: bold;
+    }
+
+    .resize-radio-top input[type="radio"] {
+      margin: 0;
+      cursor: pointer;
+    }
+
+    .resize-radio-desc {
+      font-size: 10px;
+      color: var(--bg-darker);
+      padding-left: 18px;
+      line-height: 1.2;
+    }
+
+    .resize-dims-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 2px 2px;
+    }
+
+    .resize-dims-row label {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-weight: bold;
+    }
+
+    .resize-dims-row input[type="number"] {
+      width: 66px;
+      height: 20px;
+      padding: 0 3px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      background: #fff;
+      color: #000;
+      border-top: 1px solid var(--bg-darker);
+      border-left: 1px solid var(--bg-darker);
+      border-right: 1px solid var(--bg-light);
+      border-bottom: 1px solid var(--bg-light);
+    }
+
+    .resize-pop-footer {
+      display: flex;
+      justify-content: flex-end;
+      gap: 5px;
+      margin-top: 2px;
+    }
+
     /* Main Workspace */
     .workspace {
       display: flex;
@@ -234,7 +349,6 @@
       overflow-y: auto;
       overflow-x: hidden;
     }
-
 
     .tools-grid {
       display: grid;
@@ -418,6 +532,58 @@
       image-rendering: pixelated;
     }
 
+    /* Selection Width / Height Hold Buttons */
+    .sel-scale-bar {
+      position: absolute;
+      z-index: 12;
+      display: none;
+      align-items: center;
+      gap: 2px;
+      padding: 2px;
+      background: var(--bg-face);
+      border-top: 1px solid var(--bg-light);
+      border-left: 1px solid var(--bg-light);
+      border-right: 1px solid var(--bg-darker);
+      border-bottom: 1px solid var(--bg-darker);
+      box-shadow: 1px 1px 3px rgba(0, 0, 0, 0.45);
+      pointer-events: auto;
+    }
+
+    .sel-scale-bar.visible {
+      display: inline-flex;
+    }
+
+    .sel-scale-btn {
+      padding: 1px 5px;
+      min-width: 20px;
+      height: 18px;
+      font-family: var(--font-ui);
+      font-size: 10px;
+      font-weight: bold;
+      line-height: 1;
+      background: var(--bg-face);
+      color: var(--navy);
+      border-top: 1px solid var(--bg-light);
+      border-left: 1px solid var(--bg-light);
+      border-right: 1px solid var(--bg-darker);
+      border-bottom: 1px solid var(--bg-darker);
+      cursor: pointer;
+    }
+
+    .sel-scale-btn:hover {
+      background: var(--bg-hilight);
+    }
+
+    .sel-scale-btn:active,
+    .sel-scale-btn.holding {
+      background: var(--navy);
+      color: #ffffff;
+      border-top: 1px solid var(--bg-darker);
+      border-left: 1px solid var(--bg-darker);
+      border-right: 1px solid var(--bg-light);
+      border-bottom: 1px solid var(--bg-light);
+    }
+
     .grid-overlay {
       position: absolute;
       inset: 0;
@@ -454,7 +620,7 @@
       -webkit-user-select: text;
     }
 
-     /* Right Dock: Stackable Layers & Color/Tone Adjustments */
+    /* Right Dock: Stackable Layers & Color/Tone Adjustments */
     .side-dock {
       width: 215px;
       box-sizing: border-box;
@@ -489,9 +655,9 @@
       margin: 0 auto;
     }
 
-#toggleSideDockBtn {
-  font-weight: bold;
-}
+    #toggleSideDockBtn {
+      font-weight: bold;
+    }
 
     .adj-row {
       display: grid;
@@ -500,7 +666,6 @@
       gap: 4px;
       font-size: 10px;
     }
-
 
     .dock-panel {
       background: var(--bg-face);
@@ -727,27 +892,26 @@
       display: flex;
     }
 
-.rgb-picker-row {
-  display: grid;
-  grid-template-columns: 16px 1fr 48px;
-  align-items: center;
-  gap: 5px;
-}
+    .rgb-picker-row {
+      display: grid;
+      grid-template-columns: 16px 1fr 48px;
+      align-items: center;
+      gap: 5px;
+    }
 
-.rgb-picker-row input[type="range"] {
-  width: 100%;
-  margin: 0;
-  cursor: pointer;
-}
+    .rgb-picker-row input[type="range"] {
+      width: 100%;
+      margin: 0;
+      cursor: pointer;
+    }
 
-.rgb-picker-row input[type="number"] {
-  width: 48px;
-  box-sizing: border-box;
-  padding: 1px 2px;
-  font-size: 11px;
-  font-family: var(--font-mono, monospace);
-}
-
+    .rgb-picker-row input[type="number"] {
+      width: 48px;
+      box-sizing: border-box;
+      padding: 1px 2px;
+      font-size: 11px;
+      font-family: var(--font-mono, monospace);
+    }
 
     .rgb-picker-footer {
       display: flex;
@@ -803,78 +967,6 @@
         #FFFFFF;
     }
 
-    /* Bottom Hex Bar */
-    .hex-bar {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 8px;
-      padding: 4px 6px 6px;
-      border-top: 1px solid #a0a0a0;
-      background: #c6c6c6;
-    }
-
-    .hex-label {
-      font-weight: bold;
-      font-size: 11px;
-      display: flex;
-      align-items: center;
-      gap: 6px;
-    }
-
-    .hex-preview {
-      width: 22px;
-      height: 20px;
-      border-top: 1px solid var(--bg-darker);
-      border-left: 1px solid var(--bg-darker);
-      border-right: 1px solid var(--bg-light);
-      border-bottom: 1px solid var(--bg-light);
-      background: #000000;
-      flex-shrink: 0;
-    }
-
-    .hex-input-wrap {
-      display: inline-flex;
-      align-items: center;
-      background: #ffffff;
-      border-top: 1px solid var(--bg-darker);
-      border-left: 1px solid var(--bg-darker);
-      border-right: 1px solid var(--bg-light);
-      border-bottom: 1px solid var(--bg-light);
-      padding: 0 4px;
-      height: 22px;
-    }
-
-    .hex-prefix {
-      font-family: var(--font-mono);
-      font-size: 12px;
-      color: #404040;
-      margin-right: 1px;
-    }
-
-    input#hexInput {
-      width: 82px;
-      border: none;
-      outline: none;
-      background: transparent;
-      font-family: var(--font-mono);
-      font-size: 12px;
-      color: #000;
-      text-transform: lowercase;
-      user-select: text;
-      -webkit-user-select: text;
-    }
-
-    input#hexInput.invalid {
-      background: #ffe0e0;
-      color: #900;
-    }
-
-    .hex-hint {
-      font-size: 11px;
-      color: #333;
-    }
-
     /* Status Bar */
     .status-bar {
       display: flex;
@@ -922,7 +1014,6 @@
         height: 14px;
       }
     }
-
   </style>
 </head>
 <body>
@@ -968,19 +1059,25 @@
       <button type="button" class="qol-btn" id="redoBtn" title="Redo (Ctrl+Y)" disabled>Redo</button>
       <div class="qol-sep"></div>
       <label class="qol-group">
-        <span>W:</span>
+        <span>Width:</span>
         <input type="number" id="canvasW" min="32" max="2400" value="640" />
       </label>
       <label class="qol-group">
-        <span>H:</span>
+        <span>Height:</span>
         <input type="number" id="canvasH" min="32" max="2400" value="420" />
       </label>
-      <button type="button" class="qol-btn" id="resizeBtn" title="Resize canvas keeping current art">Resize</button>
+      <div class="resize-anchor" id="resizeAnchor">
+        <button type="button" class="qol-btn" id="resizeBtn" title="Open Resize menu: Canvas Size or Scale Picture">Resize ▾</button>
+      </div>
       <div class="qol-sep"></div>
       <label class="qol-group">
         <span>Zoom:</span>
         <select id="zoomSelect">
-          <option value="0.5">50%</option>
+          <option value="0.1">10%</option>
+          <option value="0.2">20%</option>
+          <option value="0.4">40%</option>
+          <option value="0.6">60%</option>
+          <option value="0.8">80%</option>
           <option value="1" selected>100%</option>
           <option value="2">200%</option>
           <option value="3">300%</option>
@@ -1010,7 +1107,7 @@
       <!-- Left Tool Strip -->
       <aside class="tool-column" aria-label="Drawing Tools">
         <div class="tools-grid" id="toolsGrid">
-          <button type="button" class="tool-btn select-icon" data-tool="select" data-label="Select" title="Dotted Select / Move & Delete Selection (S)">[....]</button>
+          <button type="button" class="tool-btn select-icon" data-tool="select" data-label="Select" title="Dotted Select / Move, Scale & Delete Selection (S)">[....]</button>
           <button type="button" class="tool-btn" data-tool="magicwand" data-label="Magic Wand" title="Magic Wand / Flood Select (W, Shift+Click to add)">🪄</button>
           <button type="button" class="tool-btn" data-tool="handmovetool" data-label="Hand" title="Pan / Move View (H or hold Space / Middle-Click)">🖐️</button>
           <button type="button" class="tool-btn text-icon" data-tool="text" data-label="Text" title="Text Tool (T)">[Aa]</button>
@@ -1060,7 +1157,6 @@
           </div>
         </div>
 
-
         <!-- Selected Tool Name Readout in Left Strip -->
         <div class="tool-readout" aria-live="polite" title="Currently Selected Tool">
           <span class="tool-readout-caption">Tool</span>
@@ -1073,11 +1169,17 @@
         <div class="canvas-stage" id="canvasStage">
           <canvas id="paintCanvas" width="640" height="420"></canvas>
           <canvas id="previewCanvas" width="640" height="420"></canvas>
+          <div class="sel-scale-bar" id="selScaleBar" aria-label="Selection Width and Height Scaling">
+            <button type="button" class="sel-scale-btn" id="selWidthDecBtn" title="Click & hold to decrease selection width">W-</button>
+            <button type="button" class="sel-scale-btn" id="selWidthBtn" title="Click & hold to increase selection width">W+</button>
+            <button type="button" class="sel-scale-btn" id="selHeightDecBtn" title="Click & hold to decrease selection height">H-</button>
+            <button type="button" class="sel-scale-btn" id="selHeightBtn" title="Click & hold to increase selection height">H+</button>
+          </div>
           <div class="grid-overlay" id="gridOverlay"></div>
         </div>
       </main>
 
-       <!-- Right Dock: Layers + Color & Tone Adjustments -->
+      <!-- Right Dock: Layers + Color & Tone Adjustments -->
       <aside class="side-dock" id="sideDock" aria-label="Layers and Adjustments">
         <button
           type="button"
@@ -1143,7 +1245,7 @@
           </div>
         </section>
       </aside>
-</div>
+    </div>
 
     <!-- Bottom Color Palette + Hex Input -->
     <section class="color-panel" aria-label="Color Palette and Hex Input">
@@ -1216,7 +1318,6 @@
       const hexStatus = document.getElementById("hexStatus") || document.createElement("span");
       const swapColorsBtn = document.getElementById("swapColorsBtn") || document.createElement("button");
 
-
       const toolsGrid = document.getElementById("toolsGrid");
       const sizeBox = document.getElementById("sizeBox");
       const importBtn = document.getElementById("importBtn");
@@ -1242,6 +1343,13 @@
       const gridOverlay = document.getElementById("gridOverlay");
       const canvasStage = document.getElementById("canvasStage");
 
+      // Selection Width / Height Hold Buttons
+      const selScaleBar = document.getElementById("selScaleBar");
+      const selWidthBtn = document.getElementById("selWidthBtn");
+      const selWidthDecBtn = document.getElementById("selWidthDecBtn");
+      const selHeightBtn = document.getElementById("selHeightBtn");
+      const selHeightDecBtn = document.getElementById("selHeightDecBtn");
+
       // Layers UI
       const layersListEl = document.getElementById("layersList");
       const layerCountLabel = document.getElementById("layerCountLabel");
@@ -1261,8 +1369,6 @@
           toggleSideDockBtn.textContent = isCollapsed ? "▴ Layers / Adj" : "Hide Dock ▸";
         });
       }
-
-
 
       // Adjustments UI
       const adjBrightness = document.getElementById("adjBrightness");
@@ -1307,6 +1413,13 @@
       let draggingFloating = false;
       let dragOffset = { x: 0, y: 0 };
       let hasUsedSelectionToolInCanvas = false;
+
+      // Click-and-hold scaling state for Width / Height buttons
+      const holdScaleState = {
+        timerId: null,
+        activeBtn: null,
+        didChange: false
+      };
 
       // Pixel-mask selection state (used by Magic Wand & Invert Selection)
       const maskSelection = {
@@ -1398,19 +1511,18 @@
             <input type="range" id="rgbBRange" min="0" max="255" value="0" />
             <input type="number" id="rgbBNum" min="0" max="255" value="0" />
           </div>
-<div class="rgb-picker-footer">
-  <span class="rgb-picker-preview" id="rgbPopPreview"></span>
-  <input
-    type="text"
-    id="rgbPopHex"
-    maxlength="7"
-    value="#000000"
-    aria-label="Hex color code"
-    style="width: 68px; font-family: var(--font-mono, monospace); font-size: 11px; padding: 2px 4px; box-sizing: border-box;"
-  />
-  <button type="button" id="rgbPopClose">Done</button>
-</div>
-
+          <div class="rgb-picker-footer">
+            <span class="rgb-picker-preview" id="rgbPopPreview"></span>
+            <input
+              type="text"
+              id="rgbPopHex"
+              maxlength="7"
+              value="#000000"
+              aria-label="Hex color code"
+              style="width: 68px; font-family: var(--font-mono, monospace); font-size: 11px; padding: 2px 4px; box-sizing: border-box;"
+            />
+            <button type="button" id="rgbPopClose">Done</button>
+          </div>
         `;
         document.body.appendChild(pop);
 
@@ -1447,7 +1559,6 @@
         }
       }
 
-
       function openRgbPopoverForButton(customBtn) {
         const rawHex = (hexInput?.value || "").trim().replace(/^#/, "");
         const startHex = customColorValue ||
@@ -1473,38 +1584,37 @@
         gRange.value = gNum.value = g;
         bRange.value = bNum.value = b;
 
-const applyCurrentRgb = (skipPopHex = false) => {
-  const chosen = rgbToHex(rRange.value, gRange.value, bRange.value);
-  customColorValue = chosen;
-  customBtn.dataset.hasColor = "true";
-customBtn.style.setProperty("background", chosen, "important");
-  customBtn.title = `${chosen.toUpperCase()} Custom RGB (Left: Choose/Primary, Right: Secondary)`;
+        const applyCurrentRgb = (skipPopHex = false) => {
+          const chosen = rgbToHex(rRange.value, gRange.value, bRange.value);
+          customColorValue = chosen;
+          customBtn.dataset.hasColor = "true";
+          customBtn.style.setProperty("background", chosen, "important");
+          customBtn.title = `${chosen.toUpperCase()} Custom RGB (Left: Choose/Primary, Right: Secondary)`;
 
-  popPreview.style.background = chosen;
-  if (!skipPopHex) {
-    popHex.value = chosen.toUpperCase();
-  }
+          popPreview.style.background = chosen;
+          if (!skipPopHex) {
+            popHex.value = chosen.toUpperCase();
+          }
 
-  setForegroundColor(chosen);
-  syncHexBox(chosen);
-  setStatus(`Selected custom RGB ${chosen.toUpperCase()}`);
-};
+          setForegroundColor(chosen);
+          syncHexBox(chosen);
+          setStatus(`Selected custom RGB ${chosen.toUpperCase()}`);
+        };
 
-popHex.oninput = () => {
-  const cleaned = popHex.value.trim().replace(/^#/, "");
-  if (!/^[0-9a-f]{3}$|^[0-9a-f]{6}$/i.test(cleaned)) return;
+        popHex.oninput = () => {
+          const cleaned = popHex.value.trim().replace(/^#/, "");
+          if (!/^[0-9a-f]{3}$|^[0-9a-f]{6}$/i.test(cleaned)) return;
 
-  const { r, g, b } = hexToRgbParts(cleaned);
-  rRange.value = rNum.value = r;
-  gRange.value = gNum.value = g;
-  bRange.value = bNum.value = b;
-  applyCurrentRgb(true);
-};
+          const { r, g, b } = hexToRgbParts(cleaned);
+          rRange.value = rNum.value = r;
+          gRange.value = gNum.value = g;
+          bRange.value = bNum.value = b;
+          applyCurrentRgb(true);
+        };
 
-popHex.onblur = () => {
-  popHex.value = (customColorValue || "#000000").toUpperCase();
-};
-
+        popHex.onblur = () => {
+          popHex.value = (customColorValue || "#000000").toUpperCase();
+        };
 
         const bindPair = (rangeEl, numEl) => {
           rangeEl.oninput = () => {
@@ -1535,22 +1645,21 @@ popHex.onblur = () => {
         rgbPopover.style.top = `${top}px`;
       }
 
-let isSyncingFromPopover = false;
+      let isSyncingFromPopover = false;
 
-function syncHexBox(hexWithHash) {
-  if (!hexInput) return;
-  const cleanHex = hexWithHash.replace(/^#/, "").toLowerCase();
-  hexInput.value = cleanHex;
-  if (hexPreview) {
-    hexPreview.style.background = `#${cleanHex}`;
-  }
-  isSyncingFromPopover = true;
-  hexInput.dispatchEvent(new Event("input", { bubbles: true }));
-  isSyncingFromPopover = false;
-}
+      function syncHexBox(hexWithHash) {
+        if (!hexInput) return;
+        const cleanHex = hexWithHash.replace(/^#/, "").toLowerCase();
+        hexInput.value = cleanHex;
+        if (hexPreview) {
+          hexPreview.style.background = `#${cleanHex}`;
+        }
+        isSyncingFromPopover = true;
+        hexInput.dispatchEvent(new Event("input", { bubbles: true }));
+        isSyncingFromPopover = false;
+      }
 
-
-function buildPalette() {
+      function buildPalette() {
         swatchesEl.innerHTML = "";
         CLASSIC_PALETTE.forEach(color => {
           const btn = document.createElement("button");
@@ -1818,7 +1927,6 @@ function buildPalette() {
                 floatImg.data[idx + 2] = layerImg.data[idx + 2];
                 floatImg.data[idx + 3] = layerImg.data[idx + 3];
 
-                // Clear lifted pixels from active layer so moving leaves clean background
                 layerImg.data[idx] = 0;
                 layerImg.data[idx + 1] = 0;
                 layerImg.data[idx + 2] = 0;
@@ -1830,7 +1938,6 @@ function buildPalette() {
           floatCtx.putImageData(floatImg, 0, 0);
           lCtx.putImageData(layerImg, minX, minY);
 
-          // Shift mask along with the lifted selection
           const nextMask = createMask(maskSelection.width, maskSelection.height, 0);
           for (let y = 0; y < bh; y++) {
             const srcRow = (minY + y) * maskSelection.width;
@@ -1889,6 +1996,158 @@ function buildPalette() {
         return false;
       }
 
+      function stopHoldScaling() {
+        if (holdScaleState.timerId !== null) {
+          clearInterval(holdScaleState.timerId);
+          holdScaleState.timerId = null;
+        }
+        if (holdScaleState.activeBtn) {
+          holdScaleState.activeBtn.classList.remove("holding");
+          holdScaleState.activeBtn = null;
+        }
+        holdScaleState.didChange = false;
+      }
+
+      function stepSelectedAreaScale(deltaW, deltaH) {
+        if (currentTool !== "select" || !hasAnySelection()) return false;
+
+        if (!floatingPaste) {
+          if (!liftCurrentSelectionToFloating()) return false;
+        }
+        if (!floatingPaste) return false;
+
+        const nextW = Math.max(1, Math.min(2400, Math.round(floatingPaste.w + deltaW)));
+        const nextH = Math.max(1, Math.min(2400, Math.round(floatingPaste.h + deltaH)));
+
+        if (nextW === floatingPaste.w && nextH === floatingPaste.h) {
+          return false;
+        }
+
+        const scaledCanvas = document.createElement("canvas");
+        scaledCanvas.width = nextW;
+        scaledCanvas.height = nextH;
+        const sCtx = scaledCanvas.getContext("2d");
+        sCtx.save();
+        sCtx.imageSmoothingEnabled = true;
+        sCtx.imageSmoothingQuality = "high";
+        sCtx.drawImage(
+          floatingPaste.canvas,
+          0,
+          0,
+          floatingPaste.canvas.width,
+          floatingPaste.canvas.height,
+          0,
+          0,
+          nextW,
+          nextH
+        );
+        sCtx.restore();
+
+        floatingPaste.canvas = scaledCanvas;
+        floatingPaste.w = nextW;
+        floatingPaste.h = nextH;
+        floatingPaste.fromMask = false;
+        clearMaskSelection();
+
+        selectionRect = {
+          x: floatingPaste.x,
+          y: floatingPaste.y,
+          w: nextW,
+          h: nextH
+        };
+
+        renderSelectionOverlay();
+        updateSelectionButtons();
+        setStatus(`Scaled selection to ${nextW} × ${nextH}px — release or click outside / press Enter to stamp`);
+        return true;
+      }
+
+      function bindHoldScaleButton(btn, deltaW, deltaH) {
+        if (!btn) return;
+
+        const startHold = e => {
+          e.preventDefault();
+          e.stopPropagation();
+          stopHoldScaling();
+
+          if (currentTool !== "select" || !hasAnySelection()) {
+            setStatus("Draw a selection with the Select tool first to scale it");
+            return;
+          }
+
+          holdScaleState.activeBtn = btn;
+          holdScaleState.didChange = false;
+          btn.classList.add("holding");
+
+          if (stepSelectedAreaScale(deltaW, deltaH)) {
+            holdScaleState.didChange = true;
+          }
+
+          holdScaleState.timerId = setInterval(() => {
+            if (stepSelectedAreaScale(deltaW, deltaH)) {
+              holdScaleState.didChange = true;
+            }
+          }, 45);
+        };
+
+        btn.addEventListener("pointerdown", startHold);
+        btn.addEventListener("pointerup", e => {
+          e.stopPropagation();
+          stopHoldScaling();
+        });
+        btn.addEventListener("pointercancel", e => {
+          e.stopPropagation();
+          stopHoldScaling();
+        });
+        btn.addEventListener("pointerleave", () => {
+          if (holdScaleState.activeBtn === btn) {
+            stopHoldScaling();
+          }
+        });
+      }
+
+      bindHoldScaleButton(selWidthBtn, 2, 0);
+      bindHoldScaleButton(selWidthDecBtn, -2, 0);
+      bindHoldScaleButton(selHeightBtn, 0, 2);
+      bindHoldScaleButton(selHeightDecBtn, 0, -2);
+
+      window.addEventListener("pointerup", stopHoldScaling);
+      window.addEventListener("pointercancel", stopHoldScaling);
+
+      function positionSelectionScaleBar(rectObj) {
+        if (!selScaleBar) return;
+        if (currentTool !== "select" || !rectObj || rectObj.w <= 0 || rectObj.h <= 0) {
+          selScaleBar.classList.remove("visible");
+          return;
+        }
+
+        const leftPx = Math.round(rectObj.x * zoom);
+        const topPx = Math.round(rectObj.y * zoom);
+        const wPx = Math.round(rectObj.w * zoom);
+        const hPx = Math.round(rectObj.h * zoom);
+
+        selScaleBar.classList.add("visible");
+        const barW = selScaleBar.offsetWidth || 88;
+        const barH = selScaleBar.offsetHeight || 24;
+
+        let placeLeft = leftPx + wPx - barW;
+        let placeTop = topPx + hPx + 3;
+
+        if (placeLeft < 2) placeLeft = Math.max(2, leftPx);
+        const stageW = canvasStage.clientWidth || Math.round(canvas.width * zoom);
+        const stageH = canvasStage.clientHeight || Math.round(canvas.height * zoom);
+
+        if (placeLeft + barW > stageW - 2) {
+          placeLeft = Math.max(2, stageW - barW - 2);
+        }
+        if (placeTop + barH > stageH - 2) {
+          placeTop = Math.max(2, topPx - barH - 3);
+        }
+
+        selScaleBar.style.left = `${placeLeft}px`;
+        selScaleBar.style.top = `${placeTop}px`;
+      }
+
       function shiftMaskBy(dx, dy) {
         if (!maskSelection.mask || !maskSelection.active) return;
         const { width, height, mask } = maskSelection;
@@ -1939,12 +2198,13 @@ function buildPalette() {
       }
 
       function deleteSelectedArea() {
-        // Only allowed when the Select Tool is equipped
         if (currentTool !== "select") {
           setStatus("Equip the Select Tool to delete a selected area");
           return;
         }
         if (!hasAnySelection()) return;
+
+        stopHoldScaling();
 
         if (floatingPaste) {
           floatingPaste = null;
@@ -1952,6 +2212,7 @@ function buildPalette() {
           selectionRect = null;
           clearMaskSelection();
           pCtx.clearRect(0, 0, previewCanvas.width, previewCanvas.height);
+          positionSelectionScaleBar(null);
           renderCompositeCanvas();
           pushHistory();
           updateSelectionButtons();
@@ -2093,6 +2354,7 @@ function buildPalette() {
 
         drawing = false;
         draggingFloating = false;
+        stopHoldScaling();
         panState.isPanning = true;
         panState.lastClientX = e.clientX;
         panState.lastClientY = e.clientY;
@@ -2274,6 +2536,7 @@ function buildPalette() {
       }
 
       function clearSelectionState(commitFirst = true) {
+        stopHoldScaling();
         if (commitFirst && floatingPaste) {
           commitFloatingPaste();
           return;
@@ -2283,6 +2546,7 @@ function buildPalette() {
         draggingFloating = false;
         clearMaskSelection();
         pCtx.clearRect(0, 0, previewCanvas.width, previewCanvas.height);
+        positionSelectionScaleBar(null);
         updateSelectionButtons();
       }
 
@@ -2329,6 +2593,12 @@ function buildPalette() {
             Math.max(1, floatingPaste.h - 1)
           );
           pCtx.restore();
+          positionSelectionScaleBar({
+            x: floatingPaste.x,
+            y: floatingPaste.y,
+            w: floatingPaste.w,
+            h: floatingPaste.h
+          });
           return;
         }
 
@@ -2353,6 +2623,12 @@ function buildPalette() {
           pCtx.stroke();
 
           pCtx.restore();
+          positionSelectionScaleBar({
+            x: minX,
+            y: minY,
+            w: maxX - minX + 1,
+            h: maxY - minY + 1
+          });
           return;
         }
 
@@ -2376,7 +2652,11 @@ function buildPalette() {
             Math.max(1, selectionRect.h - 1)
           );
           pCtx.restore();
+          positionSelectionScaleBar(selectionRect);
+          return;
         }
+
+        positionSelectionScaleBar(null);
       }
 
       setInterval(() => {
@@ -2620,12 +2900,13 @@ function buildPalette() {
         selectTool("select");
         renderSelectionOverlay();
         updateSelectionButtons();
-        setStatus("Pasted selection onto active layer — drag to position, then click outside or press Enter to stamp");
+        setStatus("Pasted selection onto active layer — drag to position, hold W/H to scale, or click outside / press Enter to stamp");
       }
 
       function selectTool(toolKey) {
         if (!TOOL_NAMES[toolKey]) return;
         commitTextInput(false);
+        stopHoldScaling();
         if (currentTool === "select" && toolKey !== "select") {
           if (floatingPaste) {
             commitFloatingPaste();
@@ -2641,6 +2922,11 @@ function buildPalette() {
         });
         syncPanReadyCursor();
         updateSelectionButtons();
+        if (hasAnySelection()) {
+          renderSelectionOverlay();
+        } else {
+          positionSelectionScaleBar(null);
+        }
 
         if (toolKey === "handmovetool") {
           const scrollableHint = isImageLargerThanViewport()
@@ -2648,7 +2934,7 @@ function buildPalette() {
             : "zoom in or resize canvas larger than viewport to pan";
           setStatus(`Tool selected: Hand (${scrollableHint})`);
         } else if (toolKey === "select") {
-          setStatus("Tool selected: Select — drag to select, right-click to unselect, or drag inside selection to move");
+          setStatus("Tool selected: Select — drag to select, drag inside to move, or click & hold W/H buttons to scale");
         } else if (toolKey === "magicwand") {
           setStatus("Tool selected: Magic Wand — click to select matching area, or right-click to unselect");
         } else {
@@ -3389,7 +3675,7 @@ function buildPalette() {
             draggingFloating = false;
             renderSelectionOverlay();
             updateSelectionButtons();
-            setStatus("Selection moved — drag again, press Delete to remove, or click outside / press Enter to stamp");
+            setStatus("Selection moved — hold W/H to scale, drag again, or click outside / press Enter to stamp");
           } else if (selectionRect) {
             const x = Math.min(startPt.x, pt.x);
             const y = Math.min(startPt.y, pt.y);
@@ -3398,7 +3684,7 @@ function buildPalette() {
             selectionRect = { x, y, w, h };
             updateSelectionButtons();
             renderSelectionOverlay();
-            setStatus(`Selected ${w} × ${h}px — drag inside to move, press Delete to remove, or Ctrl+C to copy`);
+            setStatus(`Selected ${w} × ${h}px — hold W or H buttons to scale, drag inside to move, or press Delete`);
           }
           return;
         }
@@ -3455,7 +3741,6 @@ function buildPalette() {
           hexStatus.textContent = "Enter 3 or 6 hex chars (0-9, a-f)";
         }
       });
-
 
       hexInput.addEventListener("blur", () => {
         const normalized = normalizeHex(hexInput.value);
@@ -3575,11 +3860,61 @@ function buildPalette() {
         );
       });
 
-      resizeBtn.addEventListener("click", () => {
+      // Resize / Scale Picture Popover & Logic
+      const resizePopover = (() => {
+        const pop = document.createElement("div");
+        pop.className = "resize-popover";
+        pop.setAttribute("role", "dialog");
+        pop.setAttribute("aria-label", "Resize Canvas or Scale Picture");
+
+        pop.innerHTML = `
+          <div class="resize-pop-title">
+            <span>Resize / Scale</span>
+            <button type="button" class="win-btn" id="resizePopX" title="Close" style="width:15px;height:13px;">×</button>
+          </div>
+          <div class="resize-radio-group">
+            <label class="resize-radio-option">
+              <span class="resize-radio-top">
+                <input type="radio" name="resizeMode" id="modeCanvasSize" value="canvas" checked />
+                <span>Canvas Size</span>
+              </span>
+              <span class="resize-radio-desc">Crop or expand bounds without stretching artwork</span>
+            </label>
+            <label class="resize-radio-option">
+              <span class="resize-radio-top">
+                <input type="radio" name="resizeMode" id="modeScalePic" value="scale" />
+                <span>Scale Picture</span>
+              </span>
+              <span class="resize-radio-desc">Stretch / rescale all layer art to exact pixels</span>
+            </label>
+          </div>
+          <div class="resize-dims-row">
+            <label><span>W:</span><input type="number" id="popW" min="1" max="2400" /></label>
+            <label><span>H:</span><input type="number" id="popH" min="1" max="2400" /></label>
+          </div>
+          <div class="resize-pop-footer">
+            <button type="button" class="qol-btn" id="resizePopCancel">Cancel</button>
+            <button type="button" class="qol-btn" id="resizePopApply" style="font-weight:bold;">Apply</button>
+          </div>
+        `;
+        document.body.appendChild(pop);
+
+        document.addEventListener("pointerdown", e => {
+          if (!pop.classList.contains("open")) return;
+          if (pop.contains(e.target) || resizeBtn.contains(e.target)) return;
+          pop.classList.remove("open");
+          resizeBtn.classList.remove("active");
+        });
+
+        return pop;
+      })();
+
+      function applyCanvasSizeOrScale(nextW, nextH, mode = "canvas") {
         commitTextInput(false);
         clearSelectionState(true);
-        const nextW = Math.max(32, Math.min(2400, parseInt(canvasWInput.value, 10) || canvas.width));
-        const nextH = Math.max(32, Math.min(2400, parseInt(canvasHInput.value, 10) || canvas.height));
+
+        const clampedW = Math.max(1, Math.min(2400, parseInt(nextW, 10) || canvas.width));
+        const clampedH = Math.max(1, Math.min(2400, parseInt(nextH, 10) || canvas.height));
 
         layers.forEach(layer => {
           const tempCanvas = document.createElement("canvas");
@@ -3587,23 +3922,107 @@ function buildPalette() {
           tempCanvas.height = layer.canvas.height;
           tempCanvas.getContext("2d").drawImage(layer.canvas, 0, 0);
 
-          layer.canvas.width = nextW;
-          layer.canvas.height = nextH;
-          layer.ctx.clearRect(0, 0, nextW, nextH);
-          layer.ctx.drawImage(tempCanvas, 0, 0);
+          layer.canvas.width = clampedW;
+          layer.canvas.height = clampedH;
+          layer.ctx.clearRect(0, 0, clampedW, clampedH);
+
+          if (mode === "scale") {
+            layer.ctx.save();
+            layer.ctx.imageSmoothingEnabled = true;
+            layer.ctx.imageSmoothingQuality = "high";
+            layer.ctx.drawImage(tempCanvas, 0, 0, tempCanvas.width, tempCanvas.height, 0, 0, clampedW, clampedH);
+            layer.ctx.restore();
+          } else {
+            layer.ctx.drawImage(tempCanvas, 0, 0);
+          }
         });
 
-        canvas.width = nextW;
-        canvas.height = nextH;
-        previewCanvas.width = nextW;
-        previewCanvas.height = nextH;
+        canvas.width = clampedW;
+        canvas.height = clampedH;
+        previewCanvas.width = clampedW;
+        previewCanvas.height = clampedH;
 
         renderCompositeCanvas();
         updateDimensionsLabel();
         applyZoomAndGrid();
         pushHistory();
-        setStatus(`Resized canvas to ${nextW} × ${nextH}px`);
+
+        if (mode === "scale") {
+          setStatus(`Scaled picture to ${clampedW} × ${clampedH}px`);
+        } else {
+          setStatus(`Resized canvas to ${clampedW} × ${clampedH}px`);
+        }
+      }
+
+      function openResizePopover(defaultMode = "canvas", anchorEl = resizeBtn) {
+        const modeCanvasRadio = resizePopover.querySelector("#modeCanvasSize");
+        const modeScaleRadio = resizePopover.querySelector("#modeScalePic");
+        const popW = resizePopover.querySelector("#popW");
+        const popH = resizePopover.querySelector("#popH");
+        const applyPopBtn = resizePopover.querySelector("#resizePopApply");
+        const cancelPopBtn = resizePopover.querySelector("#resizePopCancel");
+        const xPopBtn = resizePopover.querySelector("#resizePopX");
+
+        if (defaultMode === "scale") {
+          modeScaleRadio.checked = true;
+        } else {
+          modeCanvasRadio.checked = true;
+        }
+
+        popW.value = String(parseInt(canvasWInput.value, 10) || canvas.width);
+        popH.value = String(parseInt(canvasHInput.value, 10) || canvas.height);
+
+        const closePop = () => {
+          resizePopover.classList.remove("open");
+          resizeBtn.classList.remove("active");
+        };
+
+        applyPopBtn.onclick = () => {
+          const chosenMode = modeScaleRadio.checked ? "scale" : "canvas";
+          const targetW = parseInt(popW.value, 10) || canvas.width;
+          const targetH = parseInt(popH.value, 10) || canvas.height;
+          canvasWInput.value = targetW;
+          canvasHInput.value = targetH;
+          closePop();
+          applyCanvasSizeOrScale(targetW, targetH, chosenMode);
+        };
+
+        cancelPopBtn.onclick = closePop;
+        xPopBtn.onclick = closePop;
+
+        popW.onkeydown = popH.onkeydown = e => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            applyPopBtn.click();
+          } else if (e.key === "Escape") {
+            e.preventDefault();
+            closePop();
+          }
+        };
+
+        resizeBtn.classList.add("active");
+        resizePopover.classList.add("open");
+
+        const rect = anchorEl.getBoundingClientRect();
+        const popRect = resizePopover.getBoundingClientRect();
+        const left = Math.max(8, Math.min(window.innerWidth - popRect.width - 8, rect.left));
+        const top = Math.max(8, Math.min(window.innerHeight - popRect.height - 8, rect.bottom + 4));
+        resizePopover.style.left = `${left}px`;
+        resizePopover.style.top = `${top}px`;
+
+        requestAnimationFrame(() => popW.focus());
+      }
+
+      resizeBtn.addEventListener("click", () => {
+        if (resizePopover.classList.contains("open")) {
+          resizePopover.classList.remove("open");
+          resizeBtn.classList.remove("active");
+        } else {
+          openResizePopover("canvas", resizeBtn);
+        }
       });
+
+ 
 
       zoomSelect.addEventListener("change", () => {
         commitTextInput(false);
@@ -3736,6 +4155,7 @@ function buildPalette() {
 
       window.addEventListener("blur", () => {
         panState.spaceHeld = false;
+        stopHoldScaling();
         endViewportPan();
       });
 
