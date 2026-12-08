@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Video Capture</title>
+<style>
+  body { font-family: system-ui, sans-serif; background: #111; color: #eee; display: flex; flex-direction: column; align-items: center; padding: 0.6rem; gap: 0.6rem; margin: 0; user-select: none; }
+  .bar { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; background: #1e1e1e; padding: 0.5rem 0.8rem; border-radius: 6px; border: 1px solid #333; z-index: 20; }
+  button, input[type="file"]::file-selector-button { padding: 0.45rem 0.75rem; border: none; border-radius: 4px; cursor: pointer; font-weight: 600; color: #fff; background: #37474f; font-size: 0.85rem; }
+  #cropToggleBtn { background: #0277bd; }
+  #cropToggleBtn.active { background: #ef6c00; }
+  #snapBtn { background: #6a1b9a; }
+  #recBtn { background: #2e7d32; }
+  #stopBtn { background: #c62828; }
+  button:disabled { opacity: 0.35; cursor: not-allowed; }
+  .status { font-size: 0.8rem; color: #aaa; }
+
+  .stage { position: relative; border: 1px solid #333; background: #000; width: 96vw; height: 82vh; overflow: hidden; display: flex; justify-content: center; align-items: center; }
+  iframe { width: 100%; height: 100%; border: none; background: #000; }
+  video { max-width: 100%; max-height: 100%; display: none; }
+  
+  #overlay { position: absolute; inset: 0; display: none; touch-action: none; cursor: crosshair; background: rgba(0,0,0,0.25); z-index: 10; }
+  #box { position: absolute; border: 2px dashed #00e676; background: rgba(0, 230, 118, 0.15); pointer-events: none; display: none; box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.45); }
+</style>
+</head>
+<body>
+
+  <div class="bar">
+    <input type="file" id="fileInput" accept=".html,.htm">
+    <button id="cropToggleBtn" disabled>Set Crop Area</button>
+    <button id="snapBtn" disabled>Screenshot</button>
+    <button id="recBtn" disabled>Record</button>
+    <button id="stopBtn" disabled>Stop</button>
+  </div>
+  <div class="status" id="status">Select your HTML game file to begin.</div>
+
+  <div class="stage" id="stage">
+    <iframe id="frame"></iframe>
+    <video id="vid" autoplay muted playsinline></video>
+    <div id="overlay"></div>
+    <div id="box"></div>
+  </div>
+
+<script>
+  const $ = id => document.getElementById(id);
+  const canScreenShare = !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia);
+
+  let activeSource = null, screenStream = null, recorder = null, chunks = [], raf = null;
+  let currentBlobUrl = null, isCropping = false;
+  let dragging = false, sx = 0, sy = 0, sel = { x: 0, y: 0, w: 0, h: 0 };
+
+  // 1. Load HTML file via file picker
+  $('fileInput').onchange = e => {
+    const file = e.target.files[0];
+    if (!file) return;
+    if (currentBlobUrl) URL.revokeObjectURL(currentBlobUrl);
+
+    $('status').textContent = `Loading ${file.name}...`;
+    currentBlobUrl = URL.createObjectURL(file);
+    $('frame').src = currentBlobUrl;
+
+    $('frame').onload = () => {
+      $('cropToggleBtn').disabled = false;
+      $('snapBtn').disabled = false;
+      $('recBtn').disabled = false;
+      $('status').textContent = `Loaded ${file.name}! Click "Set Crop Area" to select a region, or capture full view.`;
+      detectTarget();
+    };
+  };
+
+  function detectTarget() {
+    if ($('vid').style.display === 'block') {
+      activeSource = $('vid');
+      return true;
+    }
+    try {
+      const doc = $('frame').contentDocument;
+      if (!doc) return false;
+      const canvases = Array.from(doc.querySelectorAll('canvas'));
+      if (canvases.length > 0) {
+        activeSource = canvases.sort((a, b) => (b.width * b.height) - (a.width * a.height))[0];
+        return true;
+      }
+    } catch {}
+    return false;
+  }
+
+  // 2. Toggle Crop Selection
+  $('cropToggleBtn').onclick = async () => {
+    if (canScreenShare && !screenStream && !isCropping) {
+      try {
+        screenStream = await navigator.mediaDevices.getDisplayMedia({
+          video: true,
+          audio: false
+        });
+        $('frame').style.display = 'none';
+        $('vid').style.display = 'block';
+        $('vid').srcObject = screenStream;
+        activeSource = $('vid');
+        screenStream.getVideoTracks()[0].onended = () => { screenStream = null; };
+        await new Promise(r => $('vid').onloadedmetadata = r);
+      } catch {
+        if (!detectTarget()) {
+          $('status').textContent = 'No canvas found in game.';
+          return;
+        }
+      }
+    } else if (!detectTarget()) {
+      $('status').textContent = 'Cannot read canvas. Run via a local server (http://localhost) on Android/DeX.';
+      return;
+    }
+
+    isCropping = !isCropping;
+    $('overlay').style.display = isCropping ? 'block' : 'none';
+    $('cropToggleBtn').textContent = isCropping ? 'Done Cropping' : 'Set Crop Area';
+    $('cropToggleBtn').classList.toggle('active', isCropping);
+
+    if (isCropping && sel.w === 0) {
+      const r = getSourceRectInStage();
+      sel = { x: r.x, y: r.y, w: r.w, h: r.h };
+      drawBox();
+    }
+    $('status').textContent = isCropping
+      ? 'Drag across the screen to select your capture area, then click "Done Cropping".'
+      : 'Crop saved! Click Screenshot or Record anytime.';
+  };
+
+  function getSourceRectInStage() {
+    const sr = $('stage').getBoundingClientRect();
+    if (activeSource === $('vid')) {
+      const r = $('vid').getBoundingClientRect();
+      return { x: r.left - sr.left, y: r.top - sr.top, w: r.width, h: r.height };
+    }
+    const ir = $('frame').getBoundingClientRect();
+    const cr = activeSource.getBoundingClientRect();
+    return {
+      x: (ir.left - sr.left) + cr.left,
+      y: (ir.top - sr.top) + cr.top,
+      w: cr.width,
+      h: cr.height
+    };
+  }
+
+  $('overlay').onpointerdown = e => {
+    const sr = $('stage').getBoundingClientRect();
+    dragging = true;
+    sx = Math.max(0, e.clientX - sr.left);
+    sy = Math.max(0, e.clientY - sr.top);
+    sel = { x: sx, y: sy, w: 0, h: 0 };
+    drawBox();
+  };
+
+  window.onpointermove = e => {
+    if (!dragging) return;
+    const sr = $('stage').getBoundingClientRect();
+    const cx = Math.min(Math.max(0, e.clientX - sr.left), sr.width);
+    const cy = Math.min(Math.max(0, e.clientY - sr.top), sr.height);
+    sel = { x: Math.min(sx, cx), y: Math.min(sy, cy), w: Math.abs(cx - sx), h: Math.abs(cy - sy) };
+    drawBox();
+  };
+
+  window.onpointerup = () => {
+    if (!dragging) return;
+    dragging = false;
+    if (sel.w < 10 || sel.h < 10) {
+      const r = getSourceRectInStage();
+      sel = { x: r.x, y: r.y, w: r.w, h: r.h };
+      drawBox();
+    }
+  };
+
+  function drawBox() {
+    Object.assign($('box').style, {
+      display: 'block', left: sel.x + 'px', top: sel.y + 'px', width: sel.w + 'px', height: sel.h + 'px'
+    });
+  }
+
+  function getNativeCrop() {
+    if (!activeSource) detectTarget();
+    const r = getSourceRectInStage();
+    if (sel.w === 0) sel = { x: r.x, y: r.y, w: r.w, h: r.h };
+
+    const natW = activeSource.videoWidth || activeSource.width;
+    const natH = activeSource.videoHeight || activeSource.height;
+    const rx = natW / r.w;
+    const ry = natH / r.h;
+
+    const relX = Math.max(0, sel.x - r.x);
+    const relY = Math.max(0, sel.y - r.y);
+    const relW = Math.min(sel.w, r.w - relX);
+    const relH = Math.min(sel.h, r.h - relY);
+
+    return {
+      x: Math.round(relX * rx),
+      y: Math.round(relY * ry),
+      w: Math.max(2, Math.floor((relW * rx) / 2) * 2),
+      h: Math.max(2, Math.floor((relH * ry) / 2) * 2)
+    };
+  }
+
+  // 3. Solid Non-Transparent PNG Screenshot
+  $('snapBtn').onclick = () => {
+    if (!detectTarget()) {
+      $('status').textContent = 'No canvas found to screenshot.';
+      return;
+    }
+    const c = getNativeCrop(), canvas = document.createElement('canvas');
+    canvas.width = c.w; canvas.height = c.h;
+    canvas.getContext('2d', { alpha: false }).drawImage(activeSource, c.x, c.y, c.w, c.h, 0, 0, c.w, c.h);
+    save(canvas.toDataURL('image/png'), `shot-${Date.now()}.png`);
+    $('status').textContent = `Saved screenshot (${c.w}x${c.h}) to Downloads!`;
+  };
+
+  // 4. Record Video (Video-only MP4 with WebM fallback)
+  const formats = [
+    { mime: 'video/mp4', ext: 'mp4' },
+    { mime: 'video/webm; codecs=vp8', ext: 'webm' },
+    { mime: 'video/webm', ext: 'webm' }
+  ];
+  const format = formats.find(f => MediaRecorder.isTypeSupported(f.mime)) || { mime: '', ext: 'webm' };
+
+  $('recBtn').onclick = () => {
+    if (!detectTarget()) {
+      $('status').textContent = 'No canvas found to record.';
+      return;
+    }
+
+    if (isCropping) {
+      isCropping = false;
+      $('overlay').style.display = 'none';
+      $('cropToggleBtn').textContent = 'Set Crop Area';
+      $('cropToggleBtn').classList.remove('active');
+    }
+
+    const c = getNativeCrop(), canvas = document.createElement('canvas');
+    canvas.width = c.w; canvas.height = c.h;
+    const ctx = canvas.getContext('2d', { alpha: false });
+
+    const loop = () => {
+      ctx.drawImage(activeSource, c.x, c.y, c.w, c.h, 0, 0, c.w, c.h);
+      raf = requestAnimationFrame(loop);
+    };
+    loop();
+
+    const outStream = canvas.captureStream(30);
+
+    chunks = [];
+    recorder = new MediaRecorder(outStream, format.mime ? { mimeType: format.mime, videoBitsPerSecond: 2500000 } : {});
+    recorder.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
+    recorder.onstop = () => {
+      cancelAnimationFrame(raf);
+      const url = URL.createObjectURL(new Blob(chunks, { type: format.mime || 'video/webm' }));
+      save(url, `rec-${Date.now()}.${format.ext}`);
+      URL.revokeObjectURL(url);
+      $('status').textContent = `Saved recording (${c.w}x${c.h}) to Downloads!`;
+    };
+
+    recorder.start();
+    $('recBtn').disabled = true;
+    $('stopBtn').disabled = false;
+    $('cropToggleBtn').disabled = true;
+    $('status').textContent = `Recording (${c.w}x${c.h})...`;
+  };
+
+  $('stopBtn').onclick = () => {
+if (recorder && recorder.state !== 'inactive') recorder.stop();
+$('recBtn').disabled = false;
+$('stopBtn').disabled = true;
+$('cropToggleBtn').disabled = false;
+};
+function save(url, name) {
+const a = document.createElement('a');
+a.href = url; a.download = name; a.click();
+}
+
+</script>
+</body>
+</html>
