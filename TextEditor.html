@@ -142,18 +142,19 @@
     flex-shrink: 0;
   }
 
-  .editor-stack {
+    .editor-stack {
     position: relative;
     flex: 1;
     min-width: 0;
     height: 100%;
+    overflow: hidden;
   }
 
   #code-backdrop, #code-editor {
     position: absolute;
-    inset: 0;
+    top: 0;
+    left: 0;
     width: 100%;
-    height: 100%;
     padding: 12px 16px;
     border: none;
     outline: none;
@@ -163,24 +164,31 @@
     tab-size: 2;
     white-space: pre-wrap;
     overflow-wrap: break-word;
-    overflow-y: auto;
-    overflow-x: hidden;
+    word-break: break-word;
+    scrollbar-gutter: stable;
   }
 
   #code-backdrop {
+    min-height: 100%;
     background-color: var(--bg-main);
     color: var(--text-main);
     pointer-events: none;
     z-index: 1;
+    will-change: transform;
   }
 
   #code-editor {
+    height: 100%;
+    overflow-y: auto;
+    overflow-x: hidden;
     background: transparent;
     color: transparent;
     caret-color: #ffffff;
     z-index: 2;
     resize: none;
   }
+
+
 
     #code-editor::placeholder { 
     color: var(--text-matrix); 
@@ -202,9 +210,9 @@
   }
 
   /* Your Requested Syntax Colors */
-  .cmt { color: #FFAE40; font-style: italic; } /* BRIGHT ORANGE for Comments */
+  .cmt { color: #FFAE40; } /* BRIGHT ORANGE for Comments */
   .html { color: #00B7FF; }                    /* Blue for HTML Tags */
-  .kw { color: #CD5DAA; font-weight: bold; }   /* Duller Purple for function, var, CSS, etc. */
+  .kw { color: #CD5DAA; }   /* Duller Purple for function, var, CSS, etc. */
   .str { color: #FFFF89; }                     /* Warm Neutral for Strings */
   .num { color: #B5CE86; }                     /* Soft Sage for Numbers */
 
@@ -234,7 +242,7 @@
     <button type="button" onclick="toggleFind()">Find</button>
     <label class="checkbox-label">
       <input type="checkbox" id="syntax-toggle" onchange="toggleSyntax()">
-      <span>Syntax</span>
+      <span>Syntax Highlighting</span>
     </label>
     <span id="filename-display">untitled.txt</span>
   </div>
@@ -257,8 +265,12 @@
   </div>
 
   <div class="status-bar">
-    <span id="status-info">Ln 1, Col 1 | Chars: 0</span>
+    <label style="display:inline-flex;align-items:center;gap:8px;cursor:pointer;user-select:none;">
+      <input type="checkbox" id="stats-toggle" onchange="toggleStats()" style="width:13px;height:13px;accent-color:var(--text-status);cursor:pointer;">
+      <span id="status-info" style="opacity:0.65;">Status Turned Off</span>
+    </label>
   </div>
+
 
 <script>
   const editor = document.getElementById('code-editor');
@@ -270,6 +282,19 @@
   const findInput = document.getElementById('find-input');
   const findStatus = document.getElementById('find-status');
   const statusInfo = document.getElementById('status-info');
+  const statsToggle = document.getElementById('stats-toggle');
+
+  function toggleStats() {
+    const on = statsToggle.checked;
+    statusInfo.style.opacity = on ? '1' : '0.65';
+    if (on) {
+      updateStats();
+    } else {
+      statusInfo.textContent = 'Status Turned Off';
+    }
+  }
+
+
 
   let fileHandle = null;
   let currentName = 'untitled.txt';
@@ -315,18 +340,24 @@
     });
   }
 
+  function syncScroll() {
+    backdrop.style.transform = `translate3d(0, ${-editor.scrollTop}px, 0)`;
+  }
+
   function toggleSyntax() {
     const on = syntaxToggle.checked;
     editor.classList.toggle('plain-mode', !on);
     backdrop.style.display = on ? 'block' : 'none';
     if (on) {
-      backdrop.scrollTop = editor.scrollTop;
+      syncScroll();
       scheduleRender();
     }
   }
 
 
+
   function updateStats() {
+    if (!statsToggle.checked) return;
     const val = editor.value;
     const before = val.slice(0, editor.selectionStart).split('\n');
     statusInfo.textContent = `Ln ${before.length}, Col ${before[before.length - 1].length + 1} | Chars: ${val.length}`;
@@ -393,16 +424,20 @@
     // 1. Measure TRUE pixel height (even when Syntax is toggled off / display: none)
     const savedHTML = backdrop.innerHTML;
     const savedDisplay = backdrop.style.display;
+    const savedTransform = backdrop.style.transform;
+    backdrop.style.transform = 'none';
     backdrop.style.display = 'block';
     backdrop.style.bottom = 'auto';
     backdrop.style.height = 'auto';
+    backdrop.style.minHeight = '0';      // <-- Add this so top matches measure < 100% height!
     backdrop.textContent = fullText.slice(0, idx);
     const matchY = backdrop.scrollHeight;
     backdrop.innerHTML = savedHTML;
     backdrop.style.height = '';
+    backdrop.style.minHeight = '';       // <-- Add this to restore normal height
     backdrop.style.bottom = '';
     backdrop.style.display = savedDisplay;
-
+    backdrop.style.transform = savedTransform;
 
 
     // 2. Select the match
@@ -413,7 +448,7 @@
     const targetScroll = Math.max(0, matchY - (editor.clientHeight / 2));
     requestAnimationFrame(() => {
       editor.scrollTop = targetScroll;
-      backdrop.scrollTop = targetScroll;
+      syncScroll();
     });
 
     updateStats();
@@ -426,23 +461,27 @@
 editor.addEventListener('input', scheduleRender);
 editor.addEventListener('click', updateStats);
 editor.addEventListener('keyup', updateStats);
-editor.addEventListener('scroll', () => { backdrop.scrollTop = editor.scrollTop; });
+editor.addEventListener('scroll', syncScroll);
 document.addEventListener('keydown', e => {
-if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') { e.preventDefault(); toggleFind(); }
-if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); saveFile(); }
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') { e.preventDefault(); toggleFind(); }
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); saveFile(); }
 });
 editor.addEventListener('keydown', e => {
-if (e.key === 'Tab') { e.preventDefault(); document.execCommand('insertText', false, '  '); }
+  if (e.key === 'Tab') { e.preventDefault(); document.execCommand('insertText', false, '  '); }
 });
+
 // File Operations
 function newFile() {
-if (editor.value && !confirm('Clear current text?')) return;
-editor.value = '';
-fileHandle = null;
-currentName = 'untitled.txt';
-filenameDisplay.textContent = currentName;
-scheduleRender();
+  if (editor.value && !confirm('Clear current text?')) return;
+  editor.value = '';
+  editor.scrollTop = 0;
+  syncScroll();
+  fileHandle = null;
+  currentName = 'untitled.txt';
+  filenameDisplay.textContent = currentName;
+  scheduleRender();
 }
+
 
 
 
