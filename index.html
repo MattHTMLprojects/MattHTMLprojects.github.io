@@ -2451,7 +2451,7 @@ const DEFAULT_ICON_POSITIONS = {
 
 
  tvIcon:                 { col: 1, row: 0 },
- nerfIcon:               { col: 1, row: 1 },
+ videocaptureIcon:       { col: 1, row: 1 },
  tinyDinoIcon:           { col: 1, row: 2 },
  paintsvgIcon:           { col: 1, row: 3 },
  classicpaintingIcon:    { col: 1, row: 4 },
@@ -2567,11 +2567,11 @@ const projects = [
 
 
   {
-    id: "nerfIcon",
-    label: "NERF Battleground",
-    icon: "🔫",
+    id: "videocaptureIcon",
+    label: "Video Capture",
+    icon: "📹",
     url:
-      "https://matthtmlprojects.github.io/NERFbattleground.html"
+      "https://matthtmlprojects.github.io/VideoCapture.html"
   },
 
 
@@ -5890,11 +5890,7 @@ function populateSpeechVoiceMenu() {
         " available"
       : "No voice available for this language"
   );
-
-
 }
-
-
 
 
 /* ================================================
@@ -5903,221 +5899,111 @@ function populateSpeechVoiceMenu() {
 
 
 function speakTypedText() {
-
-
   if(!speechWindow) {
     return;
   }
-
-
-
-
   const textArea =
     speechWindow.querySelector(
       "#speechText"
     );
-
-
   const languageSelect =
     speechWindow.querySelector(
       "#speechLanguage"
     );
-
-
   const voiceSelect =
     speechWindow.querySelector(
       "#speechVoice"
     );
-
-
-
-
   const text =
     textArea.value.trim();
-
-
-
-
   if(!text) {
-
-
     updateSpeechStatus(
       "Type something for Smiley to say."
     );
-
-
     textArea.focus();
-
-
     return;
-
-
   }
-
-
-
 
   const selectedVoice =
     speechVoices.find(
       function(voice) {
-
-
         return (
           voice.voiceURI ===
           voiceSelect.value
         );
-
-
       }
     );
-
-
-
-
   speechSynth.cancel();
-
-
-
-
   const utterance =
     new SpeechSynthesisUtterance(
       text
     );
-
-
-
-
   if(selectedVoice) {
-
-
     utterance.voice =
       selectedVoice;
-
-
   }
-
-
-
 
   utterance.lang =
     selectedVoice
       ? selectedVoice.lang
       : languageSelect.value;
-
-
-
-
   utterance.rate = 1;
   utterance.pitch = 1;
   utterance.volume = 1;
-
-
-
-
   utterance.onstart =
     function() {
-
-
       setSpeechFaceTalking(
         true
       );
 
-
       updateSpeechStatus(
         "Smiley is speaking..."
       );
-
-
     };
-
-
-
 
   utterance.onend =
     function() {
-
-
       setSpeechFaceTalking(
         false
       );
-
-
       updateSpeechStatus(
         "Finished speaking."
       );
-
-
     };
-
-
-
-
   utterance.onerror =
     function() {
-
-
       setSpeechFaceTalking(
         false
       );
-
-
       updateSpeechStatus(
         "Speech could not be completed."
       );
-
-
     };
 
 
 utterance.onboundary =
   function(event) {
-
-
     pulseSpeechMouth();
-
-
   };
-
-
   speechSynth.speak(
     utterance
   );
-
-
 }
-
-
-
 
 /* ================================================
    STOP SPEECH
 ================================================ */
-
-
 function stopSpeaking() {
-
-
   speechSynth.cancel();
-
-
   setSpeechFaceTalking(
     false
   );
-
-
-
-
   if(speechWindow) {
-
 
     updateSpeechStatus(
       "Speech stopped."
     );
-
-
   }
-
-
 }
 
 
@@ -6126,72 +6012,46 @@ function stopSpeaking() {
 /* ================================================
    TALKING FACE
 ================================================ */
-
-
 function setSpeechFaceTalking(
   talking
 ) {
-
-
   if(!speechWindow) {
     return;
   }
-
-
-
-
   const face =
     speechWindow.querySelector(
       ".speechFace"
     );
-
-
-
-
   face.classList.toggle(
     "talking",
     talking
   );
-
-
 }
 
 
-
-
 function pulseSpeechMouth() {
-
-
   if(!speechWindow) {
     return;
   }
-
 
   const mouth =
     speechWindow.querySelector(
       ".speechMouth"
     );
 
-
   if(!mouth) {
     return;
   }
-
 
   /*
     Removing/re-adding the class restarts
     the animation for each speech boundary.
   */
 
-
   mouth.classList.remove(
     "syllable"
   );
-
-
   void mouth.offsetWidth;
-
-
   mouth.classList.add(
     "syllable"
   );
@@ -6202,46 +6062,26 @@ function pulseSpeechMouth() {
    STATUS MESSAGE
 ================================================ */
 
-
 function updateSpeechStatus(
   message
 ) {
-
-
   if(!speechWindow) {
     return;
   }
-
-
-
-
   const status =
     speechWindow.querySelector(
       ".speechStatus"
     );
-
-
-
-
   status.textContent =
     message;
-
-
 }
-
-
-
 
 /* ================================================
    SPEECH WINDOW DRAGGING
 ================================================ */
-
-
 function setupSpeechWindowDragging(
   header
 ) {
-
-
   header.addEventListener(
     "pointerdown",
     function(event) {
@@ -6254,82 +6094,49 @@ function setupSpeechWindowDragging(
       ) {
         return;
       }
-
-
-
-
       if(
         event.pointerType === "mouse" &&
         event.button !== 0
       ) {
         return;
       }
-
-
-
-
       event.preventDefault();
-
-
-
-
       const rect =
         speechWindow
           .getBoundingClientRect();
 
-
-
-
       speechWindow.style.transform =
         "none";
-
 
       speechWindow.style.left =
         rect.left + "px";
 
-
       speechWindow.style.top =
         rect.top + "px";
-
-
-
 
       speechDragging =
         true;
 
-
       speechPointerId =
         event.pointerId;
-
 
       speechStartX =
         event.clientX;
 
-
       speechStartY =
         event.clientY;
-
 
       speechStartLeft =
         rect.left;
 
-
       speechStartTop =
         rect.top;
-
-
-
 
       header.setPointerCapture(
         event.pointerId
       );
-
-
     }
   );
-
-
-
 
   header.addEventListener(
     "pointermove",
@@ -6343,9 +6150,6 @@ function setupSpeechWindowDragging(
       ) {
         return;
       }
-
-
-
 
       let nextLeft =
         speechStartLeft +
@@ -6362,19 +6166,10 @@ function setupSpeechWindowDragging(
           speechStartY
         );
 
-
-
-
       const width =
         speechWindow.offsetWidth;
-
-
       const height =
         speechWindow.offsetHeight;
-
-
-
-
       const maximumLeft =
         Math.max(
           10,
@@ -6392,9 +6187,6 @@ function setupSpeechWindowDragging(
           10
         );
 
-
-
-
       nextLeft =
         Math.max(
           10,
@@ -6403,9 +6195,6 @@ function setupSpeechWindowDragging(
             nextLeft
           )
         );
-
-
-
 
       nextTop =
         Math.max(
@@ -6416,9 +6205,6 @@ function setupSpeechWindowDragging(
           )
         );
 
-
-
-
       speechWindow.style.left =
         nextLeft + "px";
 
@@ -6426,18 +6212,12 @@ function setupSpeechWindowDragging(
       speechWindow.style.top =
         nextTop + "px";
 
-
     }
   );
-
-
-
 
   function stopSpeechDrag(
     event
   ) {
-
-
     if(
       !speechDragging ||
       event.pointerId !==
@@ -6445,70 +6225,43 @@ function setupSpeechWindowDragging(
     ) {
       return;
     }
-
-
-
-
+    
     speechDragging =
       false;
-
-
     speechPointerId =
       null;
-
-
-
-
     try {
-
-
       if(
         header.hasPointerCapture(
           event.pointerId
         )
       ) {
 
-
         header.releasePointerCapture(
           event.pointerId
         );
-
-
       }
-
-
     }
     catch(error) {
       /* Nothing needed */
     }
-
-
   }
-
-
-
 
   header.addEventListener(
     "pointerup",
     stopSpeechDrag
   );
 
-
   header.addEventListener(
     "pointercancel",
     stopSpeechDrag
   );
-
-
 }
-
-
 
 
 /* ================================================
    SPEECH BUTTON
 ================================================ */
-
 
 speechButton.addEventListener(
   "click",
@@ -6516,26 +6269,19 @@ speechButton.addEventListener(
 );
 
 
-
-
 /* ================================================
    VOICE LIST CHANGES
 ================================================ */
-
 
 if(
   "speechSynthesis" in window
 ) {
 
-
   speechSynth.addEventListener(
     "voiceschanged",
     loadSpeechVoices
   );
-
-
 }
-
 
 positionAllIcons();
 
