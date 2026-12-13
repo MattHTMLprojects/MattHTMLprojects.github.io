@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>FPS & Monitor Tearing Test</title>
 
 <style>
@@ -14,15 +14,17 @@
     margin: 0;
     width: 100%;
     height: 100%;
+    min-height: 100dvh;
     overflow: hidden;
     background: #05070b;
-    color: white;
-    font-family: "Segoe UI", Arial, sans-serif;
+    color: #ffffff;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+    -webkit-text-size-adjust: 100%;
   }
 
   body {
     display: grid;
-    grid-template-rows: 50vh 50vh;
+    grid-template-rows: minmax(0, 50dvh) minmax(0, 50dvh);
   }
 
   /* ---------------- TOP: FPS TEST ---------------- */
@@ -30,59 +32,84 @@
   #fpsPanel {
     position: relative;
     overflow: hidden;
+    padding:
+      max(12px, env(safe-area-inset-top))
+      max(14px, env(safe-area-inset-right))
+      12px
+      max(14px, env(safe-area-inset-left));
     background:
       radial-gradient(circle at center, #162235 0%, #080d15 58%, #020305 100%);
     border-bottom: 2px solid #25334a;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+
+  .fps-header {
+    position: relative;
+    z-index: 10;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
   }
 
   .sectionLabel {
-    position: absolute;
-    top: 14px;
-    left: 18px;
-    z-index: 10;
-    font-size: 12px;
-    letter-spacing: 2px;
+    font-size: clamp(10px, 1.4vw, 12px);
+    letter-spacing: 1.8px;
     color: #8ca3c6;
+    text-transform: uppercase;
   }
 
   #fpsDisplay {
-    position: absolute;
-    top: 30px;
-    left: 18px;
-    z-index: 10;
+    margin-top: 4px;
   }
 
   #fpsNumber {
-    font-size: clamp(42px, 7vw, 92px);
+    font-size: clamp(32px, 6.5vw, 88px);
     font-weight: 700;
-    line-height: 0.95;
+    line-height: 0.96;
     color: #65f7a5;
-    text-shadow: 0 0 22px rgba(101,247,165,.25);
+    text-shadow: 0 0 22px rgba(101, 247, 165, 0.25);
+    font-variant-numeric: tabular-nums;
   }
 
   #fpsText {
-    margin-top: 9px;
-    font-size: 13px;
+    margin-top: 6px;
+    font-size: clamp(11px, 1.5vw, 13px);
     color: #8fa2ba;
+    font-variant-numeric: tabular-nums;
   }
 
   #frameTime {
     color: #54c9ff;
+    font-weight: 600;
+  }
+
+  #fpsGraph {
+    flex: 0 1 46%;
+    width: 46%;
+    max-width: 520px;
+    min-width: 130px;
+    height: clamp(68px, 14dvh, 115px);
+    border: 1px solid #243148;
+    border-radius: 8px;
+    background: rgba(0, 0, 0, 0.35);
   }
 
   #fpsTrack {
-    position: absolute;
-    left: 0;
-    right: 0;
-    bottom: 16%;
-    height: 82px;
-    border-top: 1px solid rgba(255,255,255,.10);
-    border-bottom: 1px solid rgba(255,255,255,.10);
+    position: relative;
+    z-index: 5;
+    width: 100%;
+    height: clamp(56px, 11dvh, 82px);
+    margin-bottom: clamp(4px, 2dvh, 18px);
+    border-top: 1px solid rgba(255, 255, 255, 0.12);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
     background:
       linear-gradient(
         90deg,
         transparent 0 49%,
-        rgba(255,255,255,.05) 49% 50%,
+        rgba(255, 255, 255, 0.06) 49% 50%,
         transparent 50% 100%
       );
     background-size: 80px 100%;
@@ -90,28 +117,17 @@
 
   #movingObject {
     position: absolute;
-    top: 11px;
+    top: 50%;
     left: 0;
-    width: 58px;
-    height: 58px;
+    width: clamp(38px, 6dvh, 58px);
+    height: clamp(38px, 6dvh, 58px);
+    margin-top: calc(clamp(38px, 6dvh, 58px) / -2);
     border-radius: 12px;
     background: linear-gradient(135deg, #ffffff, #4bd8ff);
     box-shadow:
       0 0 18px #4bd8ff,
-      0 0 42px rgba(75,216,255,.45);
+      0 0 42px rgba(75, 216, 255, 0.45);
     will-change: transform;
-  }
-
-  #fpsGraph {
-    position: absolute;
-    right: 18px;
-    top: 20px;
-    width: 40%;
-    max-width: 520px;
-    height: 110px;
-    border: 1px solid #243148;
-    border-radius: 8px;
-    background: rgba(0,0,0,.28);
   }
 
   /* ---------------- BOTTOM: TEARING TEST ---------------- */
@@ -119,30 +135,43 @@
   #tearPanel {
     position: relative;
     overflow: hidden;
-    background: black;
+    background: #000000;
+    padding:
+      10px
+      max(14px, env(safe-area-inset-right))
+      max(10px, env(safe-area-inset-bottom))
+      max(14px, env(safe-area-inset-left));
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+
+  .tear-header {
+    position: relative;
+    z-index: 10;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px 14px;
   }
 
   #tearTitle {
-    position: absolute;
-    z-index: 10;
-    left: 18px;
-    top: 14px;
-    color: white;
-    font-size: 12px;
-    letter-spacing: 2px;
-    text-shadow: 0 1px 4px black;
+    color: #ffffff;
+    font-size: clamp(10px, 1.4vw, 12px);
+    letter-spacing: 1.8px;
+    text-transform: uppercase;
+    text-shadow: 0 1px 4px #000000;
   }
 
   #tearInfo {
-    position: absolute;
-    z-index: 10;
-    right: 18px;
-    top: 14px;
-    padding: 7px 10px;
+    max-width: 460px;
+    padding: 6px 10px;
     border-radius: 6px;
-    background: rgba(0,0,0,.65);
-    color: #b9c8dd;
-    font-size: 12px;
+    background: rgba(0, 0, 0, 0.72);
+    color: #c8d6ea;
+    font-size: clamp(11px, 1.4vw, 12px);
+    line-height: 1.35;
   }
 
   #tearWorld {
@@ -155,18 +184,17 @@
   #tearMover {
     position: absolute;
     top: 0;
-    left: -500px;
-    width: calc(100% + 1000px);
+    left: -920px;
+    width: calc(100% + 1840px);
     height: 100%;
     will-change: transform;
-
     background:
       repeating-linear-gradient(
         90deg,
-        #000 0px,
-        #000 46px,
-        #fff 46px,
-        #fff 92px
+        #000000 0px,
+        #000000 46px,
+        #ffffff 46px,
+        #ffffff 92px
       );
   }
 
@@ -174,14 +202,13 @@
     content: "";
     position: absolute;
     inset: 0;
-
     background:
       repeating-linear-gradient(
         0deg,
         transparent 0px,
         transparent 69px,
-        rgba(0, 180, 255, .85) 69px,
-        rgba(0, 180, 255, .85) 73px
+        rgba(0, 180, 255, 0.85) 69px,
+        rgba(0, 180, 255, 0.85) 73px
       );
   }
 
@@ -192,52 +219,101 @@
     top: 0;
     bottom: 0;
     width: 1px;
-    background: rgba(255,0,70,.7);
+    background: rgba(255, 0, 70, 0.75);
   }
 
   #controls {
-    position: absolute;
+    position: relative;
     z-index: 20;
-    bottom: 12px;
-    left: 50%;
-    transform: translateX(-50%);
+    align-self: center;
     display: flex;
-    gap: 8px;
-    padding: 7px;
-    background: rgba(0,0,0,.78);
-    border: 1px solid rgba(255,255,255,.18);
-    border-radius: 8px;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    max-width: 100%;
+    padding: 6px 8px;
+    background: rgba(0, 0, 0, 0.82);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 10px;
+    backdrop-filter: blur(6px);
   }
 
   button {
+    min-height: 38px;
+    padding: 6px 11px;
     border: 1px solid #3f536e;
     background: #111b29;
-    color: white;
-    border-radius: 5px;
-    padding: 7px 12px;
+    color: #ffffff;
+    border-radius: 6px;
+    font-size: clamp(12px, 1.5vw, 13px);
     cursor: pointer;
+    touch-action: manipulation;
+    transition: background-color 0.15s ease;
   }
 
   button:hover {
     background: #20314a;
   }
 
-  #speedValue {
-    min-width: 90px;
-    padding: 7px 9px;
-    text-align: center;
-    color: #6ee7ff;
-    font-size: 12px;
+  button:active {
+    background: #2b4263;
   }
 
-  @media (max-width: 700px) {
+  #speedValue {
+    min-width: 86px;
+    padding: 6px 8px;
+    text-align: center;
+    color: #6ee7ff;
+    font-size: clamp(11px, 1.5vw, 13px);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Compact phones & short landscape screens */
+  @media (max-width: 640px) {
     #fpsGraph {
-      width: 45%;
-      height: 80px;
+      width: 48%;
+      min-width: 110px;
     }
 
-    #fpsNumber {
-      font-size: 46px;
+    #tearInfo {
+      display: none;
+    }
+
+    #controls {
+      gap: 5px;
+      padding: 5px 6px;
+    }
+
+    button {
+      min-height: 36px;
+      padding: 5px 8px;
+    }
+
+    #speedValue {
+      min-width: 74px;
+      padding: 5px 4px;
+    }
+  }
+
+  @media (max-height: 520px) {
+    #fpsGraph {
+      height: 58px;
+    }
+
+    #fpsTrack {
+      height: 46px;
+      margin-bottom: 2px;
+    }
+
+    #tearInfo {
+      display: none;
+    }
+
+    button {
+      min-height: 32px;
+      padding: 4px 8px;
     }
   }
 </style>
@@ -246,30 +322,32 @@
 <body>
 
 <section id="fpsPanel">
-  <div class="sectionLabel">REAL-TIME FRAME TEST</div>
-
-  <div id="fpsDisplay">
-    <div id="fpsNumber">-- FPS</div>
-    <div id="fpsText">
-      Frame time:
-      <span id="frameTime">-- ms</span>
+  <div class="fps-header">
+    <div>
+      <div class="sectionLabel">REAL-TIME FRAME TEST</div>
+      <div id="fpsDisplay">
+        <div id="fpsNumber">-- FPS</div>
+        <div id="fpsText">
+          Frame time:
+          <span id="frameTime">-- ms</span>
+        </div>
+      </div>
     </div>
-  </div>
 
-  <canvas id="fpsGraph"></canvas>
+    <canvas id="fpsGraph" aria-label="FPS history graph"></canvas>
+  </div>
 
   <div id="fpsTrack">
     <div id="movingObject"></div>
   </div>
 </section>
 
-
 <section id="tearPanel">
-
-  <div id="tearTitle">IMAGE TEARING / REFRESH TEST</div>
-
-  <div id="tearInfo">
-    Follow one vertical edge with your eyes. A visible horizontal break may indicate tearing.
+  <div class="tear-header">
+    <div id="tearTitle">IMAGE TEARING / REFRESH TEST</div>
+    <div id="tearInfo">
+      Follow one vertical edge with your eyes. A visible horizontal break may indicate tearing.
+    </div>
   </div>
 
   <div id="tearWorld">
@@ -277,18 +355,16 @@
     <div id="centerGuide"></div>
   </div>
 
-  <div id="controls">
-    <button onclick="startTest()">Start</button>
-    <button onclick="stopTest()">Stop</button>
-    <button onclick="changeSpeed(-250)">− Speed</button>
+  <div id="controls" role="group" aria-label="Tearing test controls">
+    <button type="button" onclick="startTest()">Start</button>
+    <button type="button" onclick="stopTest()">Stop</button>
+    <button type="button" onclick="changeSpeed(-250)">− Speed</button>
     <div id="speedValue">1000 px/s</div>
-    <button onclick="changeSpeed(250)">+ Speed</button>
-    <button onclick="toggleDirection()">Reverse</button>
-    <button onclick="toggleFullscreen()">Fullscreen</button>
+    <button type="button" onclick="changeSpeed(250)">+ Speed</button>
+    <button type="button" onclick="toggleDirection()">Reverse</button>
+    <button type="button" id="fsBtn" onclick="toggleFullscreen()">Fullscreen</button>
   </div>
-
 </section>
-
 
 <script>
   /* ==============================
@@ -301,10 +377,8 @@
   const fpsTrack = document.getElementById("fpsTrack");
 
   let previousTime = performance.now();
-
   let frameCounter = 0;
   let fpsTimer = 0;
-
   let currentFPS = 0;
   let currentFrameTime = 0;
 
@@ -320,33 +394,34 @@
 
   const canvas = document.getElementById("fpsGraph");
   const ctx = canvas.getContext("2d");
-
-  let samples = [];
+  const samples = [];
 
   function resizeCanvas() {
     const rect = canvas.getBoundingClientRect();
-    const ratio = window.devicePixelRatio || 1;
+    const ratio = Math.min(window.devicePixelRatio || 1, 3);
+    const width = Math.max(1, Math.round(rect.width));
+    const height = Math.max(1, Math.round(rect.height));
 
-    canvas.width = rect.width * ratio;
-    canvas.height = rect.height * ratio;
+    canvas.width = Math.round(width * ratio);
+    canvas.height = Math.round(height * ratio);
 
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    drawGraph();
   }
 
-  resizeCanvas();
-  window.addEventListener("resize", resizeCanvas);
-
   function drawGraph() {
+    const rect = canvas.getBoundingClientRect();
+    const width = rect.width;
+    const height = rect.height;
 
-    const width = canvas.clientWidth;
-    const height = canvas.clientHeight;
+    if (width <= 0 || height <= 0) return;
 
     ctx.clearRect(0, 0, width, height);
 
     ctx.strokeStyle = "rgba(255,255,255,.08)";
     ctx.lineWidth = 1;
 
-    for (let y = 25; y < height; y += 25) {
+    for (let y = 20; y < height; y += 20) {
       ctx.beginPath();
       ctx.moveTo(0, y);
       ctx.lineTo(width, y);
@@ -355,25 +430,15 @@
 
     if (samples.length < 2) return;
 
-    const maxFPS = Math.max(
-      60,
-      ...samples,
-      currentFPS
-    );
+    const maxFPS = Math.max(60, ...samples, currentFPS);
 
     ctx.beginPath();
-
     ctx.strokeStyle = "#65f7a5";
     ctx.lineWidth = 2;
 
     samples.forEach((fps, index) => {
-
-      const x =
-        (index / Math.max(samples.length - 1, 1)) * width;
-
-      const y =
-        height -
-        Math.min(fps / maxFPS, 1) * (height - 8);
+      const x = (index / Math.max(samples.length - 1, 1)) * width;
+      const y = height - Math.min(fps / maxFPS, 1) * (height - 8);
 
       if (index === 0) {
         ctx.moveTo(x, y);
@@ -385,84 +450,106 @@
     ctx.stroke();
   }
 
+  window.addEventListener("resize", () => {
+    resizeCanvas();
+    const objectSize = movingObject.offsetWidth || 58;
+    const maxObjX = Math.max(0, fpsTrack.clientWidth - objectSize);
+    if (objectX > maxObjX) {
+      objectX = maxObjX;
+    }
+  });
+
   /* ==============================
      TEARING TEST
      ============================== */
 
-  const tearMover =
-    document.getElementById("tearMover");
-
-  const speedValue =
-    document.getElementById("speedValue");
+  const tearMover = document.getElementById("tearMover");
+  const speedValue = document.getElementById("speedValue");
+  const fsBtn = document.getElementById("fsBtn");
 
   let tearX = 0;
-
   let tearSpeed = 1000;
   let tearDirection = 1;
 
   function changeSpeed(amount) {
-
-    tearSpeed += amount;
-
-    if (tearSpeed < 250)
-      tearSpeed = 250;
-
-    if (tearSpeed > 4000)
-      tearSpeed = 4000;
-
-    speedValue.textContent =
-      tearSpeed + " px/s";
+    tearSpeed = Math.min(4000, Math.max(250, tearSpeed + amount));
+    speedValue.textContent = tearSpeed + " px/s";
   }
 
   function toggleDirection() {
     tearDirection *= -1;
   }
 
-  function toggleFullscreen() {
+  function getFullscreenElement() {
+    return (
+      document.fullscreenElement ||
+      document.webkitFullscreenElement ||
+      null
+    );
+  }
 
-    if (!document.fullscreenElement) {
-      document.documentElement.requestFullscreen();
-    }
-    else {
-      document.exitFullscreen();
+  async function toggleFullscreen() {
+    const activeFs = getFullscreenElement();
+    const target = document.documentElement;
+
+    try {
+      if (!activeFs) {
+        if (target.requestFullscreen) {
+          await target.requestFullscreen();
+        } else if (target.webkitRequestFullscreen) {
+          target.webkitRequestFullscreen();
+        } else if (fsBtn) {
+          fsBtn.textContent = "N/A";
+        }
+      } else {
+        if (document.exitFullscreen) {
+          await document.exitFullscreen();
+        } else if (document.webkitExitFullscreen) {
+          document.webkitExitFullscreen();
+        }
+      }
+    } catch (_) {
+      // Fullscreen can be blocked by embedded iframes or certain mobile browsers
     }
   }
+
+  document.addEventListener("fullscreenchange", () => {
+    if (fsBtn) {
+      fsBtn.textContent = getFullscreenElement() ? "Exit FS" : "Fullscreen";
+    }
+    resizeCanvas();
+  });
 
   /* ==============================
      START / STOP CONTROLS
      ============================== */
 
-function stopTest() {
+  function stopTest() {
+    isRunning = false;
 
-  isRunning = false;
+    if (animationFrameId !== null) {
+      cancelAnimationFrame(animationFrameId);
+      animationFrameId = null;
+    }
 
-  if (animationFrameId !== null) {
-    cancelAnimationFrame(animationFrameId);
-    animationFrameId = null;
+    currentFPS = 0;
+    currentFrameTime = 0;
+
+    fpsNumber.textContent = "0 FPS";
+    frameTimeDisplay.textContent = "0.00 ms";
   }
 
-  currentFPS = 0;
-  currentFrameTime = 0;
-
-  fpsNumber.textContent = "0 FPS";
-  frameTimeDisplay.textContent = "0.00 ms";
-}
-
   function startTest() {
-
     if (isRunning && animationFrameId !== null) {
       return;
     }
 
     isRunning = true;
-
     previousTime = performance.now();
-
     frameCounter = 0;
     fpsTimer = 0;
 
-    animationFrameId =
-      requestAnimationFrame(animate);
+    animationFrameId = requestAnimationFrame(animate);
   }
 
   /* ==============================
@@ -470,45 +557,27 @@ function stopTest() {
      ============================== */
 
   function animate(now) {
-
     if (!isRunning) {
       return;
     }
 
     let delta = now - previousTime;
-
     previousTime = now;
 
-    /*
-      Prevent huge jumps if the tab was
-      suspended or browser lost focus.
-    */
-    delta = Math.min(delta, 100);
+    // Clamp delta after tab backgrounding or focus loss
+    delta = Math.min(Math.max(delta, 0.1), 100);
 
     frameCounter++;
     fpsTimer += delta;
-
     currentFrameTime = delta;
 
-    /*
-      Update displayed FPS roughly
-      every quarter second so the
-      number remains readable.
-    */
     if (fpsTimer >= 250) {
+      currentFPS = frameCounter / (fpsTimer / 1000);
 
-      currentFPS =
-        frameCounter /
-        (fpsTimer / 1000);
-
-      fpsNumber.textContent =
-        currentFPS.toFixed(1) + " FPS";
-
-      frameTimeDisplay.textContent =
-        currentFrameTime.toFixed(2) + " ms";
+      fpsNumber.textContent = currentFPS.toFixed(1) + " FPS";
+      frameTimeDisplay.textContent = currentFrameTime.toFixed(2) + " ms";
 
       samples.push(currentFPS);
-
       if (samples.length > 100) {
         samples.shift();
       }
@@ -523,57 +592,39 @@ function stopTest() {
        TOP MOTION TEST
        -------------------------- */
 
-    const usableWidth =
-      Math.max(
-        0,
-        fpsTrack.clientWidth - 58
-      );
+    const objectSize = movingObject.offsetWidth || 58;
+    const usableWidth = Math.max(0, fpsTrack.clientWidth - objectSize);
+    const trackSpeed = Math.max(240, fpsTrack.clientWidth * 0.55);
 
-    objectX +=
-      objectDirection *
-      500 *
-      (delta / 1000);
+    objectX += objectDirection * trackSpeed * (delta / 1000);
 
     if (objectX >= usableWidth) {
       objectX = usableWidth;
       objectDirection = -1;
-    }
-
-    if (objectX <= 0) {
+    } else if (objectX <= 0) {
       objectX = 0;
       objectDirection = 1;
     }
 
-    movingObject.style.transform =
-      `translate3d(${objectX}px, 0, 0)`;
-
+    movingObject.style.transform = `translate3d(${objectX}px, 0, 0)`;
 
     /* --------------------------
        BOTTOM TEARING MOTION
        -------------------------- */
 
-    tearX +=
-      tearDirection *
-      tearSpeed *
-      (delta / 1000);
+    tearX += tearDirection * tearSpeed * (delta / 1000);
 
-    /*
-      Keep the offset bounded while
-      preserving continuous movement.
-    */
     if (tearX > 920 || tearX < -920) {
       tearX %= 920;
     }
 
-    tearMover.style.transform =
-      `translate3d(${tearX}px, 0, 0)`;
+    tearMover.style.transform = `translate3d(${tearX}px, 0, 0)`;
 
-    animationFrameId =
-      requestAnimationFrame(animate);
+    animationFrameId = requestAnimationFrame(animate);
   }
 
-  animationFrameId =
-    requestAnimationFrame(animate);
+  resizeCanvas();
+  animationFrameId = requestAnimationFrame(animate);
 </script>
 
 </body>
