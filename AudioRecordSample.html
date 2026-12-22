@@ -1,0 +1,527 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b0f17" />
+  <title>Matt's Audio Record</title>
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --panel: #121826;
+      --panel-2: #182235;
+      --line: rgba(148, 163, 184, 0.18);
+      --text: #e6edf7;
+      --muted: #94a3b8;
+      --red: #e11d48;
+      --green: #34d399;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      background:
+        radial-gradient(800px 380px at 15% -5%, rgba(56, 189, 248, 0.14), transparent 60%),
+        radial-gradient(800px 380px at 85% 0%, rgba(129, 140, 248, 0.14), transparent 60%),
+        var(--bg);
+      color: var(--text);
+      font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .wrap {
+      width: min(880px, 100%);
+      margin: 0 auto;
+      padding: max(16px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom));
+      display: grid;
+      gap: 14px;
+    }
+
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 16px;
+    }
+
+    .top {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+
+    h1 { margin: 0; font-size: 1.25rem; letter-spacing: -0.02em; }
+    .sub { margin: 2px 0 0; color: var(--muted); font-size: 0.85rem; }
+
+    .status {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: var(--panel-2);
+      border: 1px solid var(--line);
+      font-size: 0.82rem;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+    .dot.rec { background: var(--red); box-shadow: 0 0 10px var(--red); }
+    .dot.ok { background: var(--green); }
+
+    .actions {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+      gap: 10px;
+      align-items: stretch;
+    }
+
+    .wake-group { display: flex; align-items: center; gap: 10px; }
+    .wake-group button { flex: 1; }
+
+    .wake-sq {
+      width: 50px;
+      height: 50px;
+      flex: 0 0 50px;
+      border-radius: 8px;
+      background: #450a0a;
+      border: 1px solid rgba(248, 113, 113, 0.35);
+    }
+
+    .wake-sq.active {
+      border-color: rgba(52, 211, 153, 0.6);
+      animation: wakeBlink 1.1s steps(1, end) infinite;
+    }
+
+    @keyframes wakeBlink {
+      0%, 49% { background: #16a34a; }
+      50%, 100% { background: #05070b; }
+    }
+
+    button {
+      min-height: 44px;
+      border-radius: 10px;
+      border: 1px solid var(--line);
+      background: var(--panel-2);
+      color: var(--text);
+      font-size: 0.92rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    button:hover:not(:disabled) { border-color: rgba(56, 189, 248, 0.5); }
+    button:disabled { opacity: 0.42; cursor: not-allowed; }
+    button[aria-pressed="true"] { border-color: rgba(52, 211, 153, 0.7); color: #bbf7d0; }
+    .rec { background: var(--red); border-color: transparent; }
+    .save { background: linear-gradient(135deg, #0284c7, #4f46e5); border-color: transparent; }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: clamp(160px, 28vh, 230px);
+      border-radius: 10px;
+      border: 1px solid var(--line);
+      background: #080c13;
+      touch-action: none;
+      cursor: ew-resize;
+    }
+
+    .meta {
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 8px;
+      color: var(--muted);
+      font-size: 0.8rem;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .inputs {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    label {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      color: var(--muted);
+      font-size: 0.78rem;
+    }
+
+    input, select {
+      min-height: 38px;
+      border-radius: 8px;
+      border: 1px solid var(--line);
+      background: #0b0f17;
+      color: var(--text);
+      padding: 6px 10px;
+      font-size: 0.92rem;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .note { color: var(--muted); font-size: 0.8rem; line-height: 1.45; }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <section class="panel top">
+      <div>
+        <h1>Matt's Audio Record</h1>
+        <p class="sub">Record and Trim as M4A</p>
+      </div>
+      <div class="status" aria-live="polite">
+        <span id="dot" class="dot"></span>
+        <span id="status">Idle</span>
+      </div>
+    </section>
+
+    <section class="panel actions">
+      <button id="capBtn" class="rec">Record</button>
+      <button id="stopBtn" disabled>Stop</button>
+      <button id="playBtn" disabled>Preview Trim</button>
+      <button id="stopPlayBtn" disabled>Stop Preview</button>
+      <button id="saveBtn" class="save" disabled>Save .m4a</button>
+      <div class="wake-group">
+        <button id="wakeBtn" type="button" aria-pressed="false">Keep Awake: Off</button>
+        <div id="wakeSq" class="wake-sq" title="Keep Awake indicator" aria-hidden="true"></div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <canvas id="wave" width="1200" height="300"></canvas>
+      <div class="meta">
+        <span>Drag left/right markers to trim</span>
+        <span id="rangeText">0.00s / 0.00s · Est: 0.00 MB</span>
+      </div>
+
+      <div class="inputs">
+        <label>Start (s)
+          <input id="startInp" type="number" step="0.05" min="0" value="0" />
+        </label>
+        <label>End (s)
+          <input id="endInp" type="number" step="0.05" min="0" value="0" />
+        </label>
+        <label>Sample Rate
+          <select id="rateSel">
+            <option value="48000" selected>48000 Hz</option>
+            <option value="44100">44100 Hz</option>
+            <option value="32000">32000 Hz</option>
+            <option value="24000">24000 Hz</option>
+          </select>
+        </label>
+        <label>Bitrate
+          <select id="bitrateSel">
+            <option value="128000" selected>128 kbps</option>
+            <option value="96000">96 kbps</option>
+            <option value="192000">192 kbps</option>
+          </select>
+        </label>
+      </div>
+      <div class="meta">
+        <span id="sizeNote">Last export: none</span>
+        <span id="codecNote">Codec check: pending</span>
+      </div>
+    </section>
+
+    <p class="note">
+      Strict <code>.m4a</code> (AAC) export only. If your browser does not support <code>audio/mp4</code> recording,
+      saving is blocked instead of falling back to WAV, MP3, or WebM.
+    </p>
+  </main>
+
+  <script>
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    const OfflineCtx = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    let ctx = null, stream = null, recorder = null, chunks = [];
+    let buffer = null, duration = 0, source = null, playRaf = 0, playStartAt = 0, playLen = 0, playOffset = 0;
+    let drag = null, wakeEnabled = false, wakeSentinel = null;
+
+    const $ = id => document.getElementById(id);
+    const canvas = $("wave"), g = canvas.getContext("2d");
+
+    function ensureCtx() {
+      if (!ctx) ctx = new AudioCtx();
+      if (ctx.state === "suspended") ctx.resume();
+      return ctx;
+    }
+
+    function setStatus(text, state = "") {
+      $("status").textContent = text;
+      $("dot").className = "dot" + (state ? " " + state : "");
+    }
+
+    function pickMp4Mime() {
+      if (typeof MediaRecorder === "undefined") return "";
+      return ["audio/mp4;codecs=mp4a.40.2", "audio/mp4"].find(t => MediaRecorder.isTypeSupported(t)) || "";
+    }
+
+    function syncCodecNote() {
+      const m = pickMp4Mime();
+      $("codecNote").textContent = m ? `M4A supported (${m})` : "M4A unsupported in this browser";
+    }
+
+    function syncWakeUI() {
+      $("wakeBtn").setAttribute("aria-pressed", String(wakeEnabled));
+      $("wakeBtn").textContent = wakeEnabled ? "Keep Awake: On" : "Keep Awake: Off";
+      $("wakeSq").classList.toggle("active", wakeEnabled);
+    }
+
+    async function requestWakeLock() {
+      if (!("wakeLock" in navigator)) return false;
+      try {
+        wakeSentinel = await navigator.wakeLock.request("screen");
+        wakeSentinel.addEventListener("release", () => { wakeSentinel = null; });
+        return true;
+      } catch { return false; }
+    }
+
+    async function toggleWakeLock() {
+      if (!wakeEnabled) {
+        wakeEnabled = true;
+        const locked = await requestWakeLock();
+        syncWakeUI();
+        setStatus(locked ? "Keep Awake enabled" : "Keep Awake on (no OS lock)", "ok");
+      } else {
+        wakeEnabled = false;
+        if (wakeSentinel) { try { await wakeSentinel.release(); } catch {} wakeSentinel = null; }
+        syncWakeUI();
+        setStatus("Keep Awake off");
+      }
+    }
+
+    document.addEventListener("visibilitychange", async () => {
+      if (wakeEnabled && document.visibilityState === "visible" && !wakeSentinel) await requestWakeLock();
+    });
+
+    function range() {
+      if (!duration) {
+        $("rangeText").textContent = "0.00s / 0.00s · Est: 0.00 MB";
+        return [0, 0];
+      }
+      const s = Math.max(0, Math.min(duration, Number($("startInp").value) || 0));
+      const e = Math.max(s, Math.min(duration, Number($("endInp").value) || duration));
+      $("startInp").value = s.toFixed(2);
+      $("endInp").value = e.toFixed(2);
+      const trimSec = e - s;
+      const bps = Number($("bitrateSel").value) || 128000;
+      const estMb = (bps * trimSec) / 8 / (1024 * 1024);
+      $("rangeText").textContent = `Trim: ${s.toFixed(2)}s – ${e.toFixed(2)}s (${trimSec.toFixed(2)}s) / ${duration.toFixed(2)}s · Est: ${estMb.toFixed(2)} MB`;
+      return [s, e];
+    }
+
+    function draw(playheadSec = null) {
+      const w = canvas.width, h = canvas.height;
+      g.fillStyle = "#080c13";
+      g.fillRect(0, 0, w, h);
+      g.strokeStyle = "rgba(148,163,184,0.16)";
+      g.beginPath(); g.moveTo(0, h / 2); g.lineTo(w, h / 2); g.stroke();
+
+      if (!buffer || !duration) return range();
+      const [s, e] = range();
+      const x1 = (s / duration) * w, x2 = (e / duration) * w;
+
+      g.fillStyle = "rgba(56,189,248,0.12)";
+      g.fillRect(x1, 0, Math.max(0, x2 - x1), h);
+      g.fillStyle = "rgba(2,6,23,0.65)";
+      g.fillRect(0, 0, x1, h);
+      g.fillRect(x2, 0, w - x2, h);
+
+      const data = buffer.getChannelData(0);
+      const step = Math.max(1, Math.floor(data.length / w));
+      const mid = h / 2;
+      const grad = g.createLinearGradient(0, 0, w, 0);
+      grad.addColorStop(0, "#38bdf8");
+      grad.addColorStop(1, "#818cf8");
+      g.strokeStyle = grad;
+      g.lineWidth = 1.5;
+      g.beginPath();
+      for (let x = 0; x < w; x++) {
+        let min = 1, max = -1, base = x * step;
+        for (let i = 0; i < step; i++) {
+          const v = data[base + i] || 0;
+          if (v < min) min = v;
+          if (v > max) max = v;
+        }
+        g.moveTo(x, mid + min * mid * 0.92);
+        g.lineTo(x, mid + max * mid * 0.92);
+      }
+      g.stroke();
+
+      g.fillStyle = "#38bdf8"; g.fillRect(x1 - 2, 0, 4, h);
+      g.fillStyle = "#818cf8"; g.fillRect(x2 - 2, 0, 4, h);
+
+      if (playheadSec !== null) {
+        const px = (Math.max(0, Math.min(duration, playheadSec)) / duration) * w;
+        g.fillStyle = "#f8fafc";
+        g.fillRect(px - 1, 0, 2, h);
+      }
+    }
+
+    function stopPreview() {
+      cancelAnimationFrame(playRaf);
+      if (source) { try { source.stop(); } catch {} source = null; }
+      $("stopPlayBtn").disabled = true;
+      draw();
+    }
+
+    async function sliceAndResample(s, e, targetRate) {
+      const trimSec = Math.max(0.05, e - s);
+      const frames = Math.max(1, Math.ceil(trimSec * targetRate));
+      if (!OfflineCtx) {
+        const c = ensureCtx(), sr = buffer.sampleRate;
+        const a = Math.max(0, Math.floor(s * sr)), b = Math.min(buffer.length, Math.floor(e * sr));
+        const out = c.createBuffer(buffer.numberOfChannels, Math.max(1, b - a), sr);
+        for (let ch = 0; ch < buffer.numberOfChannels; ch++) out.copyToChannel(buffer.getChannelData(ch).subarray(a, b), ch);
+        return out;
+      }
+      const off = new OfflineCtx(buffer.numberOfChannels, frames, targetRate);
+      const src = off.createBufferSource();
+      src.buffer = buffer;
+      src.connect(off.destination);
+      src.start(0, s, trimSec);
+      return off.startRendering();
+    }
+
+    function xToSec(clientX) {
+      const r = canvas.getBoundingClientRect();
+      return Math.max(0, Math.min(1, (clientX - r.left) / r.width)) * duration;
+    }
+
+    canvas.onpointerdown = e => {
+      if (!buffer) return;
+      stopPreview();
+      canvas.setPointerCapture(e.pointerId);
+      const t = xToSec(e.clientX), s = Number($("startInp").value) || 0, eSec = Number($("endInp").value) || duration;
+      drag = Math.abs(t - s) <= Math.abs(t - eSec) ? "start" : "end";
+      if (drag === "start") $("startInp").value = Math.min(t, eSec).toFixed(2);
+      else $("endInp").value = Math.max(t, s).toFixed(2);
+      draw();
+    };
+
+    canvas.onpointermove = e => {
+      if (!drag || !buffer) return;
+      const t = xToSec(e.clientX), s = Number($("startInp").value) || 0, eSec = Number($("endInp").value) || duration;
+      if (drag === "start") $("startInp").value = Math.max(0, Math.min(t, eSec - 0.05)).toFixed(2);
+      else $("endInp").value = Math.min(duration, Math.max(t, s + 0.05)).toFixed(2);
+      draw();
+    };
+
+    canvas.onpointerup = canvas.onpointercancel = () => { drag = null; };
+    $("wakeBtn").onclick = toggleWakeLock;
+
+    $("capBtn").onclick = async () => {
+      if (!navigator.mediaDevices?.getDisplayMedia) return setStatus("Capture unsupported");
+      stopPreview();
+      const c = ensureCtx();
+      try { stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true }); }
+      catch { return setStatus("Cancelled"); }
+
+      const audioTracks = stream.getAudioTracks();
+      if (!audioTracks.length) {
+        stream.getTracks().forEach(t => t.stop());
+        return setStatus("No audio shared");
+      }
+      stream.getVideoTracks().forEach(t => t.stop());
+
+      chunks = [];
+      recorder = new MediaRecorder(new MediaStream(audioTracks));
+      recorder.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
+      recorder.onstop = async () => {
+        stream?.getTracks().forEach(t => t.stop());
+        stream = null;
+        $("stopBtn").disabled = true; $("capBtn").disabled = false;
+        const blob = new Blob(chunks, { type: recorder.mimeType || "audio/webm" });
+        if (!blob.size) return setStatus("Empty capture");
+        buffer = await c.decodeAudioData(await blob.arrayBuffer());
+        duration = buffer.duration;
+        $("startInp").max = $("endInp").max = duration.toFixed(2);
+        $("startInp").value = "0.00"; $("endInp").value = duration.toFixed(2);
+        $("playBtn").disabled = $("saveBtn").disabled = false;
+        setStatus(`Ready (${duration.toFixed(1)}s)`, "ok");
+        draw();
+      };
+      audioTracks[0].onended = () => { if (recorder?.state !== "inactive") recorder.stop(); };
+      recorder.start();
+      $("capBtn").disabled = true; $("stopBtn").disabled = false;
+      setStatus("Recording...", "rec");
+    };
+
+    $("stopBtn").onclick = () => { if (recorder?.state !== "inactive") recorder.stop(); };
+    $("stopPlayBtn").onclick = stopPreview;
+
+    $("playBtn").onclick = async () => {
+      if (!buffer) return;
+      stopPreview();
+      const c = ensureCtx(), [s, e] = range(), rate = Number($("rateSel").value) || 48000;
+      const sliced = await sliceAndResample(s, e, rate);
+      source = c.createBufferSource();
+      source.buffer = sliced;
+      source.connect(c.destination);
+      playStartAt = c.currentTime; playLen = sliced.duration; playOffset = s;
+      source.onended = stopPreview;
+      source.start();
+      $("stopPlayBtn").disabled = false;
+      const tick = () => {
+        const elapsed = c.currentTime - playStartAt;
+        if (elapsed >= playLen) return stopPreview();
+        draw(playOffset + elapsed);
+        playRaf = requestAnimationFrame(tick);
+      };
+      playRaf = requestAnimationFrame(tick);
+    };
+
+    $("saveBtn").onclick = async () => {
+      if (!buffer) return;
+      const mp4Mime = pickMp4Mime();
+      if (!mp4Mime) return setStatus("Strict M4A unsupported here");
+
+      stopPreview();
+      $("saveBtn").disabled = $("capBtn").disabled = true;
+      setStatus("Encoding .m4a...", "rec");
+
+      const c = ensureCtx(), [s, e] = range(), rate = Number($("rateSel").value) || 48000;
+      const sliced = await sliceAndResample(s, e, rate);
+      const dest = c.createMediaStreamDestination(), src = c.createBufferSource();
+      src.buffer = sliced;
+      src.playbackRate.value = 1;
+      src.connect(dest);
+
+      const bps = Number($("bitrateSel").value) || 128000;
+      const rec = new MediaRecorder(dest.stream, { mimeType: mp4Mime, audioBitsPerSecond: bps });
+      const parts = [];
+      rec.ondataavailable = ev => { if (ev.data.size) parts.push(ev.data); };
+      const done = new Promise(r => { rec.onstop = r; });
+      rec.start();
+      src.start();
+      src.onended = () => setTimeout(() => rec.stop(), 200);
+      await done;
+
+      const out = new Blob(parts, { type: "audio/mp4" });
+      const mb = (out.size / (1024 * 1024)).toFixed(2);
+      $("sizeNote").textContent = `Last export: ${mb} MB @ ${rate} Hz, ${Math.round(bps / 1000)}k`;
+
+      const url = URL.createObjectURL(out), a = document.createElement("a");
+      a.href = url;
+      a.download = `trimmed-${rate}.m4a`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+      $("saveBtn").disabled = $("capBtn").disabled = false;
+      setStatus(`Saved ${mb} MB .m4a`, "ok");
+    };
+
+    $("startInp").oninput = $("endInp").oninput = $("bitrateSel").onchange = () => draw();
+    $("rateSel").onchange = () => { if (buffer) draw(); };
+    syncCodecNote();
+    syncWakeUI();
+    draw();
+  </script>
+</body>
+</html>
