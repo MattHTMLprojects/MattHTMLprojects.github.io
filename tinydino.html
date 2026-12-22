@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>TinyDino — Skate &amp; BMX</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+  <title>TinyDino — Skate</title>
   <style>
     :root { --ink: #151515; --paper: #f7f7f2; --grid: #deded7; }
     * { box-sizing: border-box; }
@@ -48,6 +48,62 @@
       aspect-ratio: 16 / 7;
       image-rendering: pixelated;
       touch-action: none;
+    }
+    .touch-controls {
+      display: none;
+      position: absolute;
+      inset: auto 0 0 0;
+      padding: 10px 12px;
+      pointer-events: none;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 10px;
+      z-index: 4;
+    }
+    .touch-cluster {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      pointer-events: auto;
+    }
+    .touch-row {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+      justify-content: center;
+    }
+    .touch-btn {
+      min-width: 48px;
+      height: 42px;
+      padding: 0 9px;
+      border: 2.5px solid var(--ink);
+      background: rgba(247, 247, 242, 0.9);
+      color: var(--ink);
+      font-weight: bold;
+      font-size: 11px;
+      text-transform: uppercase;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .touch-btn.pressed, .touch-btn:active {
+      background: var(--ink);
+      color: var(--paper);
+    }
+    .touch-btn.primary {
+      min-width: 72px;
+      height: 48px;
+      font-size: 12px;
+    }
+    .touch-tricks {
+      display: none;
+      gap: 5px;
+      flex-wrap: wrap;
+      max-width: 170px;
+      justify-content: flex-end;
+    }
+    .touch-tricks.open {
+      display: flex;
     }
     .editor-bar {
       display: none;
@@ -98,10 +154,11 @@
       padding: 18px;
       background: rgba(247, 247, 242, 0.95);
       text-align: center;
+      z-index: 10;
     }
     .overlay[hidden] { display: none; }
     .card {
-      width: min(650px, 100%);
+      width: min(660px, 100%);
       padding: 22px;
       border: 3px solid var(--ink);
       background: var(--paper);
@@ -177,9 +234,10 @@
       font-weight: bold;
       text-align: center;
     }
-    @media (max-width: 760px) {
+    @media (max-width: 820px) {
       .desktop-controls { display: none; }
       .mobile-controls { display: block; }
+      .touch-controls.active { display: flex; }
       body { display: block; padding: 8px; }
       .shell { width: 100%; }
       .title-row {
@@ -190,6 +248,7 @@
       }
       h1 { font-size: 30px; letter-spacing: -2px; }
       .frame { width: 100%; border-width: 3px; box-shadow: 4px 4px 0 var(--ink); }
+      #game { aspect-ratio: 16 / 10; }
       .card { padding: 12px; }
       .instructions { grid-template-columns: 1fr; gap: 8px; margin-top: 12px; }
       .panel { padding: 10px; box-shadow: 3px 3px 0 var(--ink); }
@@ -201,17 +260,43 @@
     <header class="title-row">
       <div>
         <h1>TinyDino</h1>
-        <p class="subtitle">Skateboard &amp; BMX Bike · Skate wheel &amp; grind physics + object dropper</p>
+        <p class="subtitle">Skateboard · W/S or RT/LT throttle · Lean/Pitch · Object Dropper · Goal Finish</p>
       </div>
       <div class="top-actions">
-        <button class="tool-btn" id="rideSwapTopBtn" type="button">[B] Ride: Skate</button>
         <button class="tool-btn" id="newMapTopBtn" type="button">New Map</button>
-        <button class="tool-btn" id="editToggleTopBtn" type="button">[E] Edit Mode</button>
+        <button class="tool-btn" id="editToggleTopBtn" type="button">[E] Dropper</button>
+        <button class="tool-btn" id="pauseTopBtn" type="button">[P] Pause</button>
       </div>
     </header>
 
     <div class="frame">
-      <canvas id="game" width="1200" height="525" aria-label="TinyDino skateboarding and BMX game"></canvas>
+      <canvas id="game" width="1200" height="525" aria-label="TinyDino skateboarding game"></canvas>
+
+      <div class="touch-controls" id="touchControls" aria-label="Touch controls">
+        <div class="touch-cluster">
+          <div class="touch-row">
+            <button class="touch-btn" id="touchFwdBtn" type="button">FWD</button>
+            <button class="touch-btn" id="touchRevBtn" type="button">REV</button>
+          </div>
+          <div class="touch-row">
+            <button class="touch-btn" id="touchLeanLeftBtn" type="button">← LEAN</button>
+            <button class="touch-btn" id="touchLeanRightBtn" type="button">LEAN →</button>
+          </div>
+        </div>
+
+        <div class="touch-cluster">
+          <div class="touch-tricks" id="touchTricksRow">
+            <button class="touch-btn" data-trick="ArrowUp" type="button">SHUV</button>
+            <button class="touch-btn" data-trick="ArrowLeft" type="button">KICK</button>
+            <button class="touch-btn" data-trick="ArrowRight" type="button">HEEL</button>
+            <button class="touch-btn" data-trick="ArrowDown" type="button">360</button>
+          </div>
+          <div class="touch-row">
+            <button class="touch-btn" id="touchTrickMenuBtn" type="button">TRICKS</button>
+            <button class="touch-btn primary" id="touchOllieBtn" type="button">OLLIE</button>
+          </div>
+        </div>
+      </div>
 
       <div class="editor-bar" id="editorBar">
         <div class="editor-row">
@@ -234,26 +319,25 @@
 
       <section class="overlay" id="overlay">
         <div class="card">
-          <h2 id="overlayTitle">TinyDino Skate &amp; BMX</h2>
+          <h2 id="overlayTitle">TinyDino Skate</h2>
           <p id="overlayText">
-            Choose your ride (<kbd>B</kbd> swaps Skate / BMX) and click <strong>New Map</strong>. Use <kbd>E</kbd> to drop up to 1 of each Ramp, Rail, and Obstacle preset per map.
+            <kbd>W</kbd>/<kbd>S</kbd> or <kbd>RT</kbd>/<kbd>LT</kbd> Throttle ·
+            <kbd>←</kbd>/<kbd>→</kbd> or Stick/D-Pad Lean &amp; Pitch ·
+            <kbd>Space</kbd> or <kbd>A</kbd> Ollie.
+            Reach the <strong>GOAL</strong> line!
           </p>
           <div class="preview-wrap">
             <canvas class="preview" id="dinoPreview" width="210" height="86"></canvas>
           </div>
-          <div class="difficulty-row" style="margin-bottom: 10px;">
-            <button class="tool-btn active" id="menuRideSkateBtn" type="button">Skateboard</button>
-            <button class="tool-btn" id="menuRideBmxBtn" type="button">BMX Bike</button>
-          </div>
           <div id="menuStepMain">
-            <button class="start-button" id="openNewMapBtn" type="button">New Map</button>
+            <button class="start-button" id="openNewMapBtn" type="button">Select Difficulty</button>
           </div>
           <div id="menuStepDifficulty" hidden>
-            <p><strong>Select Map Difficulty:</strong></p>
+            <p><strong>Choose Course Difficulty:</strong></p>
             <div class="difficulty-row">
-              <button class="start-button secondary" data-diff="easy" type="button">Easy</button>
-              <button class="start-button" data-diff="medium" type="button">Medium</button>
-              <button class="start-button secondary" data-diff="hard" type="button">Hard</button>
+              <button class="start-button secondary" data-diff="easy" type="button">Easy (~5m · 2x Drops)</button>
+              <button class="start-button" data-diff="medium" type="button">Medium (~10m · Ramps &amp; Stairs)</button>
+              <button class="start-button secondary" data-diff="hard" type="button">Hard (~30m · 1x Each Drop)</button>
             </div>
           </div>
         </div>
@@ -262,35 +346,37 @@
 
     <section class="instructions desktop-controls">
       <article class="panel">
-        <h2>Ride &amp; Swap Controls</h2>
+        <h2>Keyboard &amp; Balance</h2>
         <ul>
-          <li><kbd>B</kbd> Swap between <strong>Skateboard</strong> and <strong>BMX Bike</strong></li>
-          <li><kbd>Space</kbd> Ollie / Bunny Hop (tap or hold for tricks)</li>
-          <li><kbd>←</kbd> Manual / Wheelie · <kbd>→</kbd> Nose Manual / Nose Wheelie</li>
-          <li><kbd>F</kbd> Step off · <kbd>E</kbd> Dropper · <kbd>P</kbd> Pause</li>
+          <li><kbd>W</kbd> Forward · <kbd>S</kbd> Backward</li>
+          <li><kbd>←</kbd>/<kbd>→</kbd> Wheelie / Nose Manual &amp; Air Pitch</li>
+          <li><kbd>Space</kbd> Ollie · <kbd>E</kbd> Dropper · <kbd>P</kbd> Pause</li>
         </ul>
       </article>
       <article class="panel">
-        <h2>Skate vs BMX Tricks (Hold Space)</h2>
+        <h2>Xbox Controller</h2>
         <ul>
-          <li><strong>Skate:</strong> <kbd>↑</kbd> Shove-It · <kbd>←</kbd> Kickflip · <kbd>→</kbd> Heelflip · <kbd>↓</kbd> Tre</li>
-          <li><strong>BMX:</strong> <kbd>↑</kbd> Bar Spin · <kbd>←</kbd> Tail Whip · <kbd>→</kbd> Can-Can · <kbd>↓</kbd> Bar Whip</li>
+          <li><strong>RT / LT:</strong> Forward / Brake &amp; Reverse</li>
+          <li><strong>L-Stick / D-Pad L-R:</strong> Lean, Wheelie &amp; Pitch</li>
+          <li><strong>A:</strong> Ollie (hold for tricks) · <strong>X/B/D-Pad U/D:</strong> Tricks</li>
+          <li><strong>LB:</strong> Dropper · <strong>Menu/Start:</strong> Pause</li>
         </ul>
       </article>
       <article class="panel">
-        <h2>Terrain, Grinds &amp; Dropper</h2>
+        <h2>Tricks (Hold Space / A)</h2>
         <ul>
-          <li><strong>Combos:</strong> Chain manuals, grinds, ramps &amp; tricks into multipliers.</li>
-          <li><strong>Stairs &amp; Blocks:</strong> Hop over or grind/roll cleanly; don't slam walls.</li>
+          <li><kbd>↑</kbd> / <strong>D-Up:</strong> Pop Shove-It · <kbd>↓</kbd> / <strong>D-Down:</strong> 360 Flip</li>
+          <li><kbd>←</kbd> / <strong>X:</strong> Kickflip · <kbd>→</kbd> / <strong>B:</strong> Heelflip</li>
+          <li>Land on <strong>Table/Ledge</strong> top; left hit = Wipeout</li>
         </ul>
       </article>
     </section>
 
     <section class="instructions mobile-controls">
       <article class="panel">
-        <h2>Mobile Controls</h2>
-        <p><strong>Tap anywhere inside the game to jump/hop.</strong></p>
-        <p>Use <strong>Ride: Skate / BMX</strong> to swap rides, <strong>New Map</strong> for difficulty, or <strong>Edit Mode</strong> to drop objects.</p>
+        <h2>Mobile Touch Controls</h2>
+        <p><strong>FWD / REV</strong> throttle on left · <strong>← LEAN / LEAN →</strong> balance &amp; pitch.</p>
+        <p>Tap <strong>OLLIE</strong> to jump; open <strong>TRICKS</strong> to trigger flips in mid-air, or use <strong>[E] Dropper</strong> to place ramps &amp; rails.</p>
       </article>
     </section>
   </main>
@@ -308,10 +394,8 @@
       const menuStepDifficulty = document.getElementById("menuStepDifficulty");
       const diffButtons = document.querySelectorAll("[data-diff]");
       const newMapTopBtn = document.getElementById("newMapTopBtn");
-      const rideSwapTopBtn = document.getElementById("rideSwapTopBtn");
-      const menuRideSkateBtn = document.getElementById("menuRideSkateBtn");
-      const menuRideBmxBtn = document.getElementById("menuRideBmxBtn");
       const editToggleTopBtn = document.getElementById("editToggleTopBtn");
+      const pauseTopBtn = document.getElementById("pauseTopBtn");
       const editorBar = document.getElementById("editorBar");
       const catButtons = document.querySelectorAll(".tool-btn[data-cat]");
       const presetButtonsRow = document.getElementById("presetButtonsRow");
@@ -319,18 +403,31 @@
       const clearCustomBtn = document.getElementById("clearCustomBtn");
       const exitEditBtn = document.getElementById("exitEditBtn");
 
+      const touchControlsEl = document.getElementById("touchControls");
+      const touchFwdBtn = document.getElementById("touchFwdBtn");
+      const touchRevBtn = document.getElementById("touchRevBtn");
+      const touchLeanLeftBtn = document.getElementById("touchLeanLeftBtn");
+      const touchLeanRightBtn = document.getElementById("touchLeanRightBtn");
+      const touchTrickMenuBtn = document.getElementById("touchTrickMenuBtn");
+      const touchTricksRow = document.getElementById("touchTricksRow");
+      const touchOllieBtn = document.getElementById("touchOllieBtn");
+      const touchTrickBtns = document.querySelectorAll("[data-trick]");
+
       const WIDTH = canvas.width;
       const HEIGHT = canvas.height;
       const BASE_GROUND = 414;
-      const PLAYER_X = 190;
       const INK = "#151515";
       const PAPER = "#f7f7f2";
       const GRID = "#deded7";
 
+      const RAD2DEG = 180 / Math.PI;
+      const MAX_WHEELIE_DEG = 46;
+      const MAX_WHEELIE_RAD = MAX_WHEELIE_DEG * (Math.PI / 180);
+      const FLAT_ANGLE_TOLERANCE_DEG = 3.5;
+
       const TRICK_COOLDOWN_SECONDS = 0.24;
-      const AIR_LEAN_SPEED = 2.85;
-      const MAX_SAFE_LANDING_DEG = 52;
-      const MANUAL_ENTRY_MIN_DEG = 5;
+      const AIR_PITCH_RATE = 4.2;
+      const REMINDER_COOLDOWN_SECONDS = 0.65;
 
       const BOARD = Object.freeze({
         tailX: -23, tailKickX: -16, noseKickX: 16, noseX: 23,
@@ -339,68 +436,60 @@
         wheelY: 2, wheelRadius: 2.7, backFootX: -10, frontFootX: 10
       });
 
-      const BMX = Object.freeze({
-        wheelRadius: 9.5,
-        wheelY: -9.5,
-        rearWheelX: -21,
-        frontWheelX: 21,
-        bbX: -2,
-        bbY: -10.5,
-        seatClusterX: -10.5,
-        seatClusterY: -21.5,
-        headTopX: 12,
-        headTopY: -25.5,
-        headBotX: 14,
-        headBotY: -19.5,
-        barTopX: 11,
-        barTopY: -36.5,
-        gripX: 8.5,
-        gripY: -36.5,
-        backPedalX: -10,
-        backPedalY: -8.5,
-        frontPedalX: 8,
-        frontPedalY: -12.5
-      });
-
       const DIFFICULTY_PRESETS = Object.freeze({
         easy: {
           label: "EASY",
-          baseSpeed: 295,
-          maxSpeed: 430,
-          speedRamp: 1.5,
-          chunkGapMin: 340,
-          chunkGapMax: 460,
-          steps: 3,
-          stepWidth: 34,
-          stepHeight: 13,
-          slopeScale: 0.9,
-          obstacleMaxH: 26
+          maxForwardSpeed: 375,
+          maxReverseSpeed: 210,
+          accelRate: 640,
+          chunkGapMin: 310,
+          chunkGapMax: 410,
+          steps: 2,
+          stepWidth: 36,
+          stepHeight: 11,
+          slopeScale: 0.85,
+          obstacleMaxH: 22,
+          maxDropCount: 30,
+          leftFaceSoftness: 0.92,
+          goalWorldX: 19500,
+          distanceScale: 0.105,
+          jumpPowerScale: 1.0
         },
         medium: {
           label: "MEDIUM",
-          baseSpeed: 345,
-          maxSpeed: 520,
-          speedRamp: 2.4,
-          chunkGapMin: 260,
-          chunkGapMax: 365,
+          maxForwardSpeed: 465,
+          maxReverseSpeed: 250,
+          accelRate: 720,
+          chunkGapMin: 245,
+          chunkGapMax: 345,
           steps: 4,
           stepWidth: 35,
           stepHeight: 14,
-          slopeScale: 1.12,
-          obstacleMaxH: 34
+          slopeScale: 1.15,
+          obstacleMaxH: 34,
+          maxDropCount: 15,
+          leftFaceSoftness: 0.0,
+          goalWorldX: 46500,
+          distanceScale: 0.105,
+          jumpPowerScale: 1.0
         },
         hard: {
           label: "HARD",
-          baseSpeed: 395,
-          maxSpeed: 590,
-          speedRamp: 3.2,
-          chunkGapMin: 200,
-          chunkGapMax: 280,
-          steps: 5,
+          maxForwardSpeed: 560,
+          maxReverseSpeed: 290,
+          accelRate: 820,
+          chunkGapMin: 260,
+          chunkGapMax: 390,
+          steps: 6,
           stepWidth: 36,
-          stepHeight: 15,
-          slopeScale: 1.32,
-          obstacleMaxH: 42
+          stepHeight: 16,
+          slopeScale: 1.4,
+          obstacleMaxH: 46,
+          maxDropCount: 15,
+          leftFaceSoftness: 0.0,
+          goalWorldX: 168000,
+          distanceScale: 0.107,
+          jumpPowerScale: 0.84
         }
       });
 
@@ -432,13 +521,14 @@
         running: false,
         paused: false,
         gameOver: false,
-        difficulty: "medium",
-        rideType: "skate",
+        completed: false,
+        difficulty: "easy",
         mapSeed: 0,
+        goalWorldX: 19500,
         editMode: false,
         activeCategory: "ramp",
         activePresetId: "ramp-kicker",
-        usedPresetIds: new Set(),
+        droppedCount: 0,
         hoverPoint: null,
         lastTime: 0,
         rafId: 0,
@@ -446,12 +536,36 @@
         distance: 0,
         score: 0,
         highScore: Number(localStorage.getItem("tinyDinoHighScore") || 0),
-        speed: 345,
-        bankedRamps: 0,
-        nextChunkX: WIDTH + 120,
+        cameraX: 0,
+        maxGeneratedWorldX: WIDTH * 2.5,
         lastChunkKind: "",
         spaceHeld: false,
+        fatigueReminderCooldown: 0,
         keysDown: new Set(),
+        touchState: {
+          fwd: false,
+          rev: false,
+          leanLeft: false,
+          leanRight: false,
+          ollieHeld: false
+        },
+        gamepadPrev: {
+          a: false,
+          x: false,
+          b: false,
+          dpadUp: false,
+          dpadDown: false,
+          dpadLeft: false,
+          dpadRight: false,
+          lb: false,
+          start: false
+        },
+        gamepadInput: {
+          fwd: false,
+          rev: false,
+          leanLeft: false,
+          leanRight: false
+        },
         obstacles: [],
         terrain: [],
         placedObjects: [],
@@ -460,35 +574,31 @@
       };
 
       const player = {
-        x: PLAYER_X,
+        worldX: 220,
         y: BASE_GROUND,
         previousY: BASE_GROUND,
         lastGroundY: BASE_GROUND,
+        vx: 0,
         velocityY: 0,
-        gravity: 1660,
-        jumpPower: 635,
+        gravity: 1680,
+        jumpPower: 650,
         airborne: false,
         jumpTime: 0,
         onBoard: true,
         facing: 1,
-        walkCycle: 0,
-        parkedBoardX: PLAYER_X,
-        parkedBoardY: BASE_GROUND,
         surfaceAngle: 0,
-        prevSurfaceAngle: 0,
+        lastRampSlope: 0,
         descendingStairs: false,
         grinding: false,
         manualMode: null,
-        manualBalance: 0,
-        airLean: 0,
+        wheelieAngle: 0,
+        airPitch: 0,
+        flipAccumulator: 0,
         boardX: 0,
         boardY: 0,
         boardPitch: 0,
         boardFlip: 0,
         boardSpin: 0,
-        barSpinAngle: 0,
-        tailWhipAngle: 0,
-        canCanAmount: 0,
         trickActive: false,
         trickCooldown: 0,
         trickTime: 0,
@@ -497,11 +607,6 @@
         trickTargetFlip: 0,
         trickStartSpin: 0,
         trickTargetSpin: 0,
-        trickStartBar: 0,
-        trickTargetBar: 0,
-        trickStartWhip: 0,
-        trickTargetWhip: 0,
-        trickHasCanCan: false,
         currentTrick: "",
         tricksThisJump: [],
         legTuck: 0,
@@ -510,7 +615,9 @@
         comboItems: [],
         comboScore: 0,
         comboMultiplier: 1,
-        crashAngle: 0
+        crashAngle: 0,
+        fatigue: 0,
+        fatigueCooldown: 0
       };
 
       const skateTricks = {
@@ -520,13 +627,6 @@
         ArrowDown: { name: "360 FLIP", points: 320, flip: Math.PI * 2, spin: Math.PI * 2 }
       };
 
-      const bmxTricks = {
-        ArrowUp: { name: "BAR SPIN", points: 155, bar: Math.PI * 2, whip: 0, canCan: false },
-        ArrowLeft: { name: "TAIL WHIP", points: 230, bar: 0, whip: Math.PI * 2, canCan: false },
-        ArrowRight: { name: "CAN-CAN", points: 180, bar: 0, whip: 0, canCan: true },
-        ArrowDown: { name: "360 BAR WHIP", points: 340, bar: Math.PI * 2, whip: Math.PI * 2, canCan: false }
-      };
-
       const obstacleCatalog = [
         { type: "trash-can", name: "TRASH CAN", width: 32, height: 32, bonus: 140 },
         { type: "road-cone", name: "ROAD CONE", width: 26, height: 28, bonus: 120 },
@@ -534,6 +634,15 @@
         { type: "table", name: "PICNIC TABLE", width: 78, height: 34, bonus: 240 },
         { type: "ledge", name: "LEDGE BLOCK", width: 74, height: 38, bonus: 290 }
       ];
+
+      function isDeckTopObstacleType(typeOrStyle) {
+        return typeOrStyle === "table" || typeOrStyle === "ledge";
+      }
+
+      function isPresetLockedOnHard(presetId) {
+        if (game.difficulty !== "hard" || !presetId) { return false; }
+        return game.placedObjects.some(o => !o.procedural && o.presetId === presetId);
+      }
 
       function clamp(value, minimum, maximum) {
         if (!Number.isFinite(value)) { return minimum; }
@@ -552,53 +661,105 @@
         while (a < -Math.PI) { a += Math.PI * 2; }
         return a;
       }
+      function wrapDeg180(deg) {
+        let d = deg;
+        while (d > 180) { d -= 360; }
+        while (d < -180) { d += 360; }
+        return d;
+      }
       function lerpAngle(a, b, t) {
         return a + normalizeAngle(b - a) * t;
       }
-      function getActiveLeanBalance() {
-        if (player.airborne) {
-          return clamp(player.airLean * 1.1, -1, 1);
-        }
-        return player.manualBalance;
+      function worldToScreenX(wx) {
+        return wx - game.cameraX;
+      }
+      function screenToWorldX(sx) {
+        return sx + game.cameraX;
+      }
+      function getMaxDropsForMode() {
+        const preset = DIFFICULTY_PRESETS[game.difficulty] || DIFFICULTY_PRESETS.easy;
+        return preset.maxDropCount;
+      }
+      function getGraphAngleDeg(pitchRad) {
+        return wrapDeg180(90 + normalizeAngle(pitchRad) * RAD2DEG);
       }
 
-      function syncRideButtonsUI() {
-        const isBmx = game.rideType === "bmx";
-        rideSwapTopBtn.textContent = isBmx ? "[B] Ride: BMX" : "[B] Ride: Skate";
-        rideSwapTopBtn.classList.toggle("active", isBmx);
-        menuRideSkateBtn.classList.toggle("active", !isBmx);
-        menuRideBmxBtn.classList.toggle("active", isBmx);
-        drawPreview();
+      function syncTouchControlsVisibility() {
+        const isMobileWidth = window.matchMedia("(max-width: 820px)").matches;
+        const hasTouch = "ontouchstart" in window || navigator.maxTouchPoints > 0;
+        const show = (isMobileWidth || hasTouch) && game.running && !game.gameOver && !game.completed && !game.paused && !game.editMode;
+        touchControlsEl.classList.toggle("active", show);
       }
 
-      function setRideType(type) {
-        if (game.rideType === type) { return; }
-        game.rideType = type;
-        player.boardFlip = 0;
-        player.boardSpin = 0;
-        player.barSpinAngle = 0;
-        player.tailWhipAngle = 0;
-        player.canCanAmount = 0;
-        player.trickActive = false;
-        player.trickCooldown = 0;
-        player.manualMode = null;
-        player.manualBalance = 0;
-        player.airLean = 0;
-        if (!player.airborne) {
-          const support = solveSurfaceContact(player.x, player.y, true);
-          player.y = support.y;
-          player.previousY = support.y;
-          player.lastGroundY = support.y;
-          player.surfaceAngle = support.angle;
+      function pollGamepad() {
+        if (!navigator.getGamepads) { return; }
+        const pads = navigator.getGamepads();
+        const gp = pads && (pads[0] || pads[1] || pads[2] || pads[3]);
+        if (!gp) {
+          game.gamepadInput.fwd = false;
+          game.gamepadInput.rev = false;
+          game.gamepadInput.leanLeft = false;
+          game.gamepadInput.leanRight = false;
+          return;
         }
-        syncRideButtonsUI();
-        if (game.running && !game.gameOver) {
-          addPopup(type === "bmx" ? "SWAPPED TO BMX BIKE" : "SWAPPED TO SKATEBOARD", player.x + 15, player.y - 54);
-        }
-      }
 
-      function toggleRideType() {
-        setRideType(game.rideType === "skate" ? "bmx" : "skate");
+        const btn = idx => Boolean(gp.buttons && gp.buttons[idx] && gp.buttons[idx].pressed);
+        const trigVal = idx => (gp.buttons && gp.buttons[idx] ? gp.buttons[idx].value : 0);
+        const ax0 = gp.axes && gp.axes.length > 0 ? gp.axes[0] : 0;
+
+        const aPressed = btn(0);
+        const bPressed = btn(1);
+        const xPressed = btn(2);
+        const lbPressed = btn(4);
+        const startPressed = btn(9);
+        const dpadUp = btn(12);
+        const dpadDown = btn(13);
+        const dpadLeft = btn(14);
+        const dpadRight = btn(15);
+
+        const rtHeld = trigVal(7) > 0.25 || btn(7);
+        const ltHeld = trigVal(6) > 0.25 || btn(6);
+        const stickLeft = ax0 < -0.32;
+        const stickRight = ax0 > 0.32;
+
+        game.gamepadInput.fwd = rtHeld;
+        game.gamepadInput.rev = ltHeld;
+        game.gamepadInput.leanLeft = stickLeft || dpadLeft;
+        game.gamepadInput.leanRight = stickRight || dpadRight;
+
+        if (startPressed && !game.gamepadPrev.start && game.running && !game.gameOver && !game.completed && !game.editMode) {
+          game.paused = !game.paused;
+          game.lastTime = performance.now();
+          syncTouchControlsVisibility();
+        }
+        if (lbPressed && !game.gamepadPrev.lb && game.running && !game.gameOver && !game.completed) {
+          setEditMode(!game.editMode);
+          syncTouchControlsVisibility();
+        }
+        if ((aPressed || startPressed) && !game.running && !game.gameOver && !game.completed && overlay.hidden) {
+          startNewMap(game.difficulty);
+        }
+        if (aPressed && !game.gamepadPrev.a) {
+          game.spaceHeld = true;
+          beginJumpOrOllie();
+        } else if (!aPressed && game.gamepadPrev.a) {
+          game.spaceHeld = false;
+        }
+
+        if (dpadUp && !game.gamepadPrev.dpadUp) { performTrick("ArrowUp"); }
+        if (dpadDown && !game.gamepadPrev.dpadDown) { performTrick("ArrowDown"); }
+        if (xPressed && !game.gamepadPrev.x) { performTrick("ArrowLeft"); }
+        if (bPressed && !game.gamepadPrev.b) { performTrick("ArrowRight"); }
+
+        game.gamepadPrev.a = aPressed;
+        game.gamepadPrev.x = xPressed;
+        game.gamepadPrev.b = bPressed;
+        game.gamepadPrev.dpadUp = dpadUp;
+        game.gamepadPrev.dpadDown = dpadDown;
+        game.gamepadPrev.dpadLeft = dpadLeft;
+        game.gamepadPrev.dpadRight = dpadRight;
+        game.gamepadPrev.lb = lbPressed;
+        game.gamepadPrev.start = startPressed;
       }
 
       function findPresetById(id) {
@@ -609,30 +770,27 @@
         return null;
       }
 
-      function selectFirstAvailablePreset(category) {
-        const list = PRESET_DEFINITIONS[category];
-        const available = list.find(p => !game.usedPresetIds.has(p.id));
-        game.activePresetId = available ? available.id : list[0].id;
-      }
-
       function renderEditorPresets() {
         const list = PRESET_DEFINITIONS[game.activeCategory];
+        const maxDrops = getMaxDropsForMode();
         presetButtonsRow.innerHTML = "<strong>PRESET:</strong>";
         list.forEach(item => {
-          const isUsed = game.usedPresetIds.has(item.id);
+          const lockedOnHard = isPresetLockedOnHard(item.id);
           const btn = document.createElement("button");
           btn.type = "button";
-          btn.className = "tool-btn" + (game.activePresetId === item.id && !isUsed ? " active" : "");
-          btn.disabled = isUsed;
-          btn.textContent = isUsed ? `${item.name} [USED]` : item.name;
+          btn.className = "tool-btn" + (game.activePresetId === item.id ? " active" : "");
+          btn.textContent = lockedOnHard ? `${item.name} ✓` : item.name;
+          btn.disabled = lockedOnHard;
           btn.addEventListener("click", () => {
-            if (isUsed) { return; }
+            if (isPresetLockedOnHard(item.id)) { return; }
             game.activePresetId = item.id;
             renderEditorPresets();
           });
           presetButtonsRow.appendChild(btn);
         });
-        usedCounter.textContent = `DROPPED: ${game.usedPresetIds.size}/15`;
+        usedCounter.textContent = game.difficulty === "hard"
+          ? `DROPPED: ${game.droppedCount}/${maxDrops} (1 EACH)`
+          : `DROPPED: ${game.droppedCount}/${maxDrops}`;
       }
 
       function setActiveCategory(cat) {
@@ -640,21 +798,26 @@
         catButtons.forEach(btn => {
           btn.classList.toggle("active", btn.dataset.cat === cat);
         });
-        selectFirstAvailablePreset(cat);
+        const list = PRESET_DEFINITIONS[cat];
+        if (list && list.length > 0) {
+          const firstAvailable = list.find(item => !isPresetLockedOnHard(item.id)) || list[0];
+          game.activePresetId = firstAvailable.id;
+        }
         renderEditorPresets();
       }
 
-      function getTerrainAndObstacleFloorAt(x, ignoreObj = null) {
-        let floorY = terrainHeightAt(x);
+      function getTerrainAndObstacleFloorAt(wx, ignoreObj = null) {
+        let floorY = terrainHeightAt(wx);
         for (const obj of game.placedObjects) {
           if (obj === ignoreObj || obj.kind === "rail") { continue; }
-          const sample = samplePlacedObjectAt(obj, x);
+          const sample = samplePlacedObjectAt(obj, wx);
           if (sample && sample.y < floorY) {
             floorY = sample.y;
           }
         }
         for (const obs of game.obstacles) {
-          if (x >= obs.x - 2 && x <= obs.x + obs.width + 2) {
+          if (!isDeckTopObstacleType(obs.type)) { continue; }
+          if (wx >= obs.x + 2 && wx <= obs.x + obs.width - 2) {
             const topY = obs.groundY - obs.height;
             if (topY < floorY) {
               floorY = topY;
@@ -664,11 +827,11 @@
         return floorY;
       }
 
-      function getSupportElevationAt(x, ignoreObj = null) {
-        let highestY = getTerrainAndObstacleFloorAt(x, ignoreObj);
+      function getSupportElevationAt(wx, ignoreObj = null) {
+        let highestY = getTerrainAndObstacleFloorAt(wx, ignoreObj);
         for (const obj of game.placedObjects) {
           if (obj === ignoreObj || obj.kind !== "rail") { continue; }
-          const sample = samplePlacedObjectAt(obj, x);
+          const sample = samplePlacedObjectAt(obj, wx);
           if (sample && sample.y < highestY) {
             highestY = sample.y;
           }
@@ -678,18 +841,19 @@
 
       function getSpanFloorElevation(x1, x2, ignoreObj = null) {
         const samples = 7;
-        let minY = Infinity;
         let maxY = -Infinity;
         for (let i = 0; i <= samples; i++) {
           const sx = lerp(x1, x2, i / samples);
           const fy = getTerrainAndObstacleFloorAt(sx, ignoreObj);
-          if (fy < minY) { minY = fy; }
           if (fy > maxY) { maxY = fy; }
         }
-        return { minY, maxY };
+        return { maxY };
       }
 
       function findObjectCollision(candidate) {
+        if (isPresetLockedOnHard(candidate.presetId)) {
+          return { hit: true, reason: "HARD MODE: 1 PER OBJECT (CLEAR TO REUSE)" };
+        }
         const cLeft = candidate.x1;
         const cRight = candidate.x2;
         const cTop = Math.min(candidate.y1, candidate.y2);
@@ -705,9 +869,7 @@
           const overlapX = cLeft < oRight - 4 && cRight > oLeft + 4;
           const overlapY = cTop < oBottom - 4 && cBottom > oTop + 4;
           if (overlapX && overlapY) {
-            if (other.kind === "obstacle" && Math.abs(cBottom - oTop) <= 8) {
-              continue;
-            }
+            if (other.kind === "obstacle" && Math.abs(cBottom - oTop) <= 8) { continue; }
             return { hit: true, reason: "COLLIDES WITH PLACED OBJECT" };
           }
         }
@@ -720,9 +882,7 @@
           const overlapX = cLeft < oRight - 3 && cRight > oLeft + 3;
           const overlapY = cTop < oBottom - 3 && cBottom > oTop + 3;
           if (overlapX && overlapY) {
-            if (Math.abs(cBottom - oTop) <= 8) {
-              continue;
-            }
+            if (Math.abs(cBottom - oTop) <= 8) { continue; }
             return { hit: true, reason: `COLLIDES WITH ${obs.name}` };
           }
         }
@@ -730,15 +890,15 @@
         return { hit: false, reason: "" };
       }
 
-      function buildPresetInstance(presetId, anchorPt, procedural = false) {
+      function buildPresetInstance(presetId, screenPt, procedural = false) {
         const info = findPresetById(presetId);
         if (!info) { return null; }
         const { category, preset } = info;
-        const ax = clamp(anchorPt.x, 40, WIDTH - preset.spanX - 20);
+        const wx = screenToWorldX(screenPt.x);
 
         if (category === "ramp") {
-          const x1 = ax;
-          const x2 = ax + preset.spanX;
+          const x1 = wx;
+          const x2 = wx + preset.spanX;
           const spanElev = getSpanFloorElevation(x1, x2);
           const elevStart = getSupportElevationAt(x1);
           const elevEnd = getSupportElevationAt(x2);
@@ -746,72 +906,46 @@
           const y2 = clamp(Math.min(y1 - 14, elevEnd - preset.riseY), 55, BASE_GROUND + 50);
           const baseY = clamp(Math.max(spanElev.maxY, y1, y2), 85, HEIGHT - 20);
           return {
-            kind: "ramp",
-            presetId: preset.id,
-            style: preset.style,
-            x1,
-            y1,
-            x2,
-            y2,
-            riseY: preset.riseY,
-            baseY,
-            procedural
+            kind: "ramp", presetId: preset.id, style: preset.style,
+            x1, y1, x2, y2, riseY: preset.riseY, baseY, procedural
           };
         }
 
         if (category === "rail") {
-          const x1 = ax;
-          const x2 = ax + preset.spanX;
+          const x1 = wx;
+          const x2 = wx + preset.spanX;
           const spanElev = getSpanFloorElevation(x1, x2);
           const elevStart = getSupportElevationAt(x1);
           const elevEnd = getSupportElevationAt(x2);
-          const cursorOffset = clamp(anchorPt.y - elevStart, -95, -18);
+          const cursorOffset = clamp(screenPt.y - elevStart, -95, -18);
           const y1 = clamp(elevStart + cursorOffset, 55, BASE_GROUND - 14);
           const y2 = clamp(elevEnd + cursorOffset + (preset.y2Offset - preset.y1Offset), 55, BASE_GROUND - 14);
           return {
-            kind: "rail",
-            presetId: preset.id,
-            style: preset.style,
-            x1,
-            y1,
-            x2,
-            y2,
-            baseY: clamp(spanElev.maxY, 85, HEIGHT - 20),
-            procedural
+            kind: "rail", presetId: preset.id, style: preset.style,
+            x1, y1, x2, y2, baseY: clamp(spanElev.maxY, 85, HEIGHT - 20), procedural
           };
         }
 
         const obsW = preset.width;
-        const obsX1 = clamp(anchorPt.x, 40, WIDTH - obsW - 20);
+        const obsX1 = wx;
         const obsX2 = obsX1 + obsW;
         const spanElev = getSpanFloorElevation(obsX1, obsX2);
         const seatY = clamp(spanElev.maxY, 90, HEIGHT - 20);
         return {
-          kind: "obstacle",
-          presetId: preset.id,
-          style: preset.style,
-          x1: obsX1,
-          y1: seatY - preset.height,
-          x2: obsX2,
-          y2: seatY,
-          height: preset.height,
-          baseY: seatY,
-          slopeAngle: 0,
-          procedural
+          kind: "obstacle", presetId: preset.id, style: preset.style,
+          x1: obsX1, y1: seatY - preset.height, x2: obsX2, y2: seatY,
+          height: preset.height, baseY: seatY, slopeAngle: 0, procedural
         };
       }
 
-      function maxSafeJumpSpan(speed) {
-        const flightTime = (2 * player.jumpPower) / player.gravity;
-        return speed * flightTime * (game.difficulty === "hard" ? 0.65 : 0.74);
-      }
-
-      function generateNextChunk() {
+      function generateChunkAt(startX) {
+        if (startX >= game.goalWorldX - 240) {
+          return game.goalWorldX + 400;
+        }
         const preset = DIFFICULTY_PRESETS[game.difficulty] || DIFFICULTY_PRESETS.easy;
-        const safeSpan = maxSafeJumpSpan(preset.baseSpeed);
-        const startX = game.nextChunkX;
-
-        const candidates = ["bank-line", "ramp-rail-block", "stairs-up", "stairs-down", "obstacle-set"];
+        const candidates = game.difficulty === "easy"
+          ? ["bank-line", "ramp-rail-block", "obstacle-set"]
+          : ["bank-line", "ramp-rail-block", "stairs-up", "stairs-down", "obstacle-set"];
         const filtered = candidates.filter(c => c !== game.lastChunkKind);
         const pick = filtered[Math.floor(Math.random() * filtered.length)];
         game.lastChunkKind = pick;
@@ -819,168 +953,118 @@
         if (pick === "bank-line") {
           const rampLen = Math.round(155 * preset.slopeScale);
           const height = Math.round(48 * preset.slopeScale);
-          const platLen = Math.round(clamp(170 + Math.random() * 90, 150, safeSpan * 0.92));
+          const platLen = Math.round(180 + Math.random() * 80);
           game.placedObjects.push({
-            kind: "ramp",
-            style: "bank",
-            x1: startX,
-            y1: BASE_GROUND,
-            x2: startX + rampLen,
-            y2: BASE_GROUND - height,
-            baseY: BASE_GROUND,
-            procedural: true
+            kind: "ramp", style: "bank",
+            x1: startX, y1: BASE_GROUND, x2: startX + rampLen, y2: BASE_GROUND - height,
+            baseY: BASE_GROUND, procedural: true
           });
           game.placedObjects.push({
-            kind: "ramp",
-            style: "bank",
-            x1: startX + rampLen + platLen,
-            y1: BASE_GROUND - height,
-            x2: startX + rampLen * 2 + platLen,
-            y2: BASE_GROUND,
-            baseY: BASE_GROUND,
-            procedural: true
+            kind: "ramp", style: "bank",
+            x1: startX + rampLen + platLen, y1: BASE_GROUND - height,
+            x2: startX + rampLen * 2 + platLen, y2: BASE_GROUND,
+            baseY: BASE_GROUND, procedural: true
           });
-          game.nextChunkX = startX + rampLen * 2 + platLen + preset.chunkGapMin;
-        } else if (pick === "ramp-rail-block") {
+          return startX + rampLen * 2 + platLen + preset.chunkGapMin;
+        }
+
+        if (pick === "ramp-rail-block") {
           const kickerLen = Math.round(120 * preset.slopeScale);
           const kickerH = Math.round(38 * preset.slopeScale);
           game.placedObjects.push({
-            kind: "ramp",
-            style: "kicker",
-            x1: startX,
-            y1: BASE_GROUND,
-            x2: startX + kickerLen,
-            y2: BASE_GROUND - kickerH,
-            baseY: BASE_GROUND,
-            procedural: true
+            kind: "ramp", style: "kicker",
+            x1: startX, y1: BASE_GROUND, x2: startX + kickerLen, y2: BASE_GROUND - kickerH,
+            baseY: BASE_GROUND, procedural: true
           });
-
-          const railStart = startX + kickerLen + Math.min(72, safeSpan * 0.25);
-          const railLen = 175 + Math.random() * 85;
+          const railStart = startX + kickerLen + 70;
+          const railLen = 175 + Math.random() * 80;
           const railY = BASE_GROUND - kickerH - 14;
           game.placedObjects.push({
-            kind: "rail",
-            style: "down",
-            x1: railStart,
-            y1: railY,
-            x2: railStart + railLen,
-            y2: railY + (game.difficulty === "hard" ? 14 : 4),
-            baseY: BASE_GROUND,
-            procedural: true
+            kind: "rail", style: "down",
+            x1: railStart, y1: railY, x2: railStart + railLen, y2: railY + 6,
+            baseY: BASE_GROUND, procedural: true
           });
-
-          const blockStart = railStart + railLen + (game.difficulty === "hard" ? 115 : 150);
-          const blockW = game.difficulty === "hard" ? 76 : 64;
-          const blockH = game.difficulty === "hard" ? 36 : 26;
+          const blockStart = railStart + railLen + 135;
+          const blockH = game.difficulty === "hard" ? 42 : 30;
           game.placedObjects.push({
-            kind: "obstacle",
-            style: "ledge",
-            x1: blockStart,
-            y1: BASE_GROUND - blockH,
-            x2: blockStart + blockW,
-            y2: BASE_GROUND,
-            baseY: BASE_GROUND,
-            slopeAngle: 0,
-            procedural: true
+            kind: "obstacle", style: "ledge",
+            x1: blockStart, y1: BASE_GROUND - blockH, x2: blockStart + 72, y2: BASE_GROUND,
+            baseY: BASE_GROUND, slopeAngle: 0, procedural: true
           });
+          return blockStart + 72 + lerp(preset.chunkGapMin, preset.chunkGapMax, Math.random());
+        }
 
-          game.nextChunkX = blockStart + blockW + lerp(preset.chunkGapMin, preset.chunkGapMax, Math.random());
-        } else if (pick === "stairs-up" || pick === "stairs-down") {
+        if (pick === "stairs-up" || pick === "stairs-down") {
           const direction = pick === "stairs-up" ? "up" : "down";
           const steps = preset.steps;
           const stepWidth = preset.stepWidth;
           const stepHeight = preset.stepHeight;
           const stairsWidth = steps * stepWidth;
           const elevation = steps * stepHeight;
-          const platformWidth = Math.max(230, safeSpan * 0.92);
+          const platformWidth = 240;
           game.terrain.push({
-            x: startX,
-            direction,
-            steps,
-            stepWidth,
-            stepHeight,
-            stairsWidth,
-            elevation,
-            platformWidth,
+            x: startX, direction, steps, stepWidth, stepHeight,
+            stairsWidth, elevation, platformWidth,
             totalWidth: stairsWidth + platformWidth + stairsWidth,
             rewarded: false
           });
-          game.nextChunkX = startX + stairsWidth * 2 + platformWidth + preset.chunkGapMin;
-        } else {
-          const validObs = obstacleCatalog.filter(o => o.height <= preset.obstacleMaxH);
-          const first = validObs[Math.floor(Math.random() * validObs.length)] || obstacleCatalog[0];
-          game.obstacles.push({
-            ...first,
-            x: startX,
-            groundY: BASE_GROUND,
-            mirror: false,
-            cleared: false
-          });
-          let endX = startX + first.width;
-          const extraCount = game.difficulty === "hard" ? 2 : game.difficulty === "medium" ? 1 : 0;
-          for (let c = 0; c < extraCount; c++) {
-            if (Math.random() < 0.65) {
-              const nextObs = validObs[Math.floor(Math.random() * validObs.length)] || obstacleCatalog[0];
-              const nextX = endX + Math.max(game.difficulty === "hard" ? 200 : 240, safeSpan * 0.88);
-              game.obstacles.push({
-                ...nextObs,
-                x: nextX,
-                groundY: BASE_GROUND,
-                mirror: false,
-                cleared: false
-              });
-              endX = nextX + nextObs.width;
-            }
-          }
-          const gap = lerp(preset.chunkGapMin, preset.chunkGapMax, Math.random());
-          game.nextChunkX = endX + gap;
+          return startX + stairsWidth * 2 + platformWidth + preset.chunkGapMin;
+        }
+
+        const validObs = obstacleCatalog.filter(o => o.height <= preset.obstacleMaxH);
+        const first = validObs[Math.floor(Math.random() * validObs.length)] || obstacleCatalog[0];
+        const gapBoost = game.difficulty === "hard" ? 75 : 0;
+        game.obstacles.push({ ...first, x: startX, groundY: BASE_GROUND, cleared: false });
+        return startX + first.width + gapBoost + lerp(preset.chunkGapMin, preset.chunkGapMax, Math.random());
+      }
+
+      function ensureWorldGeneratedAroundPlayer() {
+        const limitX = Math.min(game.goalWorldX + 250, player.worldX + WIDTH * 2.2);
+        while (game.maxGeneratedWorldX < limitX) {
+          game.maxGeneratedWorldX = generateChunkAt(game.maxGeneratedWorldX);
         }
       }
 
       function setEditMode(active) {
-        if (!game.running || game.gameOver) { return; }
+        if (!game.running || game.gameOver || game.completed) { return; }
         game.editMode = active;
         editorBar.classList.toggle("active", active);
         editToggleTopBtn.classList.toggle("active", active);
         if (active) {
           if (!game.hoverPoint) {
-            game.hoverPoint = { x: player.x + 120, y: BASE_GROUND - 20 };
+            game.hoverPoint = { x: worldToScreenX(player.worldX) + 120, y: BASE_GROUND - 20 };
           }
-          selectFirstAvailablePreset(game.activeCategory);
           renderEditorPresets();
         } else {
           game.lastTime = performance.now();
         }
+        syncTouchControlsVisibility();
       }
 
       function resetPlayer() {
-        player.x = PLAYER_X;
+        player.worldX = 220;
         player.y = BASE_GROUND;
         player.previousY = BASE_GROUND;
         player.lastGroundY = BASE_GROUND;
+        player.vx = 0;
         player.velocityY = 0;
         player.airborne = false;
         player.jumpTime = 0;
         player.onBoard = true;
         player.facing = 1;
-        player.walkCycle = 0;
-        player.parkedBoardX = PLAYER_X;
-        player.parkedBoardY = BASE_GROUND;
         player.surfaceAngle = 0;
-        player.prevSurfaceAngle = 0;
+        player.lastRampSlope = 0;
         player.descendingStairs = false;
         player.grinding = false;
         player.manualMode = null;
-        player.manualBalance = 0;
-        player.airLean = 0;
+        player.wheelieAngle = 0;
+        player.airPitch = 0;
+        player.flipAccumulator = 0;
         player.boardX = 0;
         player.boardY = 0;
         player.boardPitch = 0;
         player.boardFlip = 0;
         player.boardSpin = 0;
-        player.barSpinAngle = 0;
-        player.tailWhipAngle = 0;
-        player.canCanAmount = 0;
         player.trickActive = false;
         player.trickCooldown = 0;
         player.trickTime = 0;
@@ -994,18 +1078,23 @@
         player.comboScore = 0;
         player.comboMultiplier = 1;
         player.crashAngle = 0;
+        player.fatigue = 0;
+        player.fatigueCooldown = 0;
+        game.fatigueReminderCooldown = 0;
+        game.cameraX = Math.max(0, player.worldX - WIDTH * 0.28);
       }
 
       function startNewMap(difficulty) {
         game.difficulty = DIFFICULTY_PRESETS[difficulty] ? difficulty : "easy";
+        const preset = DIFFICULTY_PRESETS[game.difficulty];
+        game.goalWorldX = preset.goalWorldX;
         game.mapSeed = Math.floor(Math.random() * 9000) + 1000;
         game.lastChunkKind = "";
-        game.usedPresetIds.clear();
-        game.bankedRamps = 0;
-        const preset = DIFFICULTY_PRESETS[game.difficulty];
+        game.droppedCount = 0;
         game.running = true;
         game.paused = false;
         game.gameOver = false;
+        game.completed = false;
         game.editMode = false;
         editorBar.classList.remove("active");
         editToggleTopBtn.classList.remove("active");
@@ -1013,29 +1102,33 @@
         game.elapsed = 0;
         game.distance = 0;
         game.score = 0;
-        game.speed = preset.baseSpeed;
         game.spaceHeld = false;
+        game.fatigueReminderCooldown = 0;
         game.keysDown.clear();
+        game.touchState.fwd = false;
+        game.touchState.rev = false;
+        game.touchState.leanLeft = false;
+        game.touchState.leanRight = false;
+        game.touchState.ollieHeld = false;
         game.obstacles.length = 0;
         game.terrain.length = 0;
         game.placedObjects.length = 0;
         game.particles.length = 0;
         game.popups.length = 0;
-        game.nextChunkX = WIDTH * 0.65;
-        while (game.nextChunkX < WIDTH * 2.6) {
-          generateNextChunk();
-        }
         resetPlayer();
+        renderEditorPresets();
+        game.maxGeneratedWorldX = player.worldX + 420;
+        ensureWorldGeneratedAroundPlayer();
         overlay.hidden = true;
-        const rideLabel = game.rideType === "bmx" ? "BMX" : "SKATE";
-        addPopup(`${preset.label} ${rideLabel} #${game.mapSeed}`, PLAYER_X + 75, BASE_GROUND - 82);
+        syncTouchControlsVisibility();
+        addPopup(`${preset.label} COURSE #${game.mapSeed} — REACH GOAL!`, worldToScreenX(player.worldX) + 95, BASE_GROUND - 82);
         cancelAnimationFrame(game.rafId);
         game.rafId = requestAnimationFrame(gameLoop);
       }
 
-      function terrainInfoAt(screenX) {
+      function terrainInfoAt(wx) {
         for (const feature of game.terrain) {
-          const localX = screenX - feature.x;
+          const localX = wx - feature.x;
           if (localX < 0 || localX > feature.totalWidth) { continue; }
           const sign = feature.direction === "up" ? -1 : 1;
           const firstEnd = feature.stairsWidth;
@@ -1043,110 +1136,74 @@
           if (localX < firstEnd) {
             const step = Math.floor(localX / feature.stepWidth) + 1;
             const y = BASE_GROUND + sign * Math.min(step, feature.steps) * feature.stepHeight;
-            return {
-              y,
-              isStairs: true,
-              stairDir: feature.direction,
-              angle: feature.direction === "down" ? 0.22 : -0.18
-            };
+            return { y, isStairs: true, stairDir: feature.direction, angle: feature.direction === "down" ? 0.2 : -0.16 };
           }
           if (localX < platformEnd) {
-            return {
-              y: BASE_GROUND + sign * feature.elevation,
-              isStairs: false,
-              stairDir: null,
-              angle: 0
-            };
+            return { y: BASE_GROUND + sign * feature.elevation, isStairs: false, stairDir: null, angle: 0 };
           }
           const localReturnX = localX - platformEnd;
           const returnStep = Math.floor(localReturnX / feature.stepWidth) + 1;
           const remaining = Math.max(0, feature.elevation - Math.min(returnStep, feature.steps) * feature.stepHeight);
           const y = BASE_GROUND + sign * remaining;
           const returnDir = feature.direction === "up" ? "down" : "up";
-          return {
-            y,
-            isStairs: remaining > 0,
-            stairDir: returnDir,
-            angle: returnDir === "down" ? 0.22 : -0.18
-          };
+          return { y, isStairs: remaining > 0, stairDir: returnDir, angle: returnDir === "down" ? 0.2 : -0.16 };
         }
         return { y: BASE_GROUND, isStairs: false, stairDir: null, angle: 0 };
       }
 
-      function terrainHeightAt(screenX) {
-        return terrainInfoAt(screenX).y;
+      function terrainHeightAt(wx) {
+        return terrainInfoAt(wx).y;
       }
 
-      function samplePlacedObjectAt(obj, x) {
-        if (x < obj.x1 - 2 || x > obj.x2 + 2) { return null; }
+      function samplePlacedObjectAt(obj, wx) {
+        if (wx < obj.x1 - 2 || wx > obj.x2 + 2) { return null; }
         const span = Math.max(1, obj.x2 - obj.x1);
-        const t = clamp((x - obj.x1) / span, 0, 1);
+        const t = clamp((wx - obj.x1) / span, 0, 1);
 
         if (obj.kind === "obstacle") {
-          const y = obj.y1 + t * (obj.y2 - obj.y1);
-          return { y, angle: obj.slopeAngle || 0, kind: "obstacle" };
+          if (!isDeckTopObstacleType(obj.style)) { return null; }
+          return { y: obj.y1, angle: 0, kind: "deck" };
         }
-
         if (obj.kind === "ramp" && obj.style === "curved") {
           const curveT = t * t;
           const y = obj.y1 + curveT * (obj.y2 - obj.y1);
-          const angle = clamp(Math.atan2((obj.y2 - obj.y1) * 2 * t, span), -0.95, 0.85);
-          return { y, angle, kind: "ramp" };
+          return { y, angle: clamp(Math.atan2((obj.y2 - obj.y1) * 2 * t, span), -0.9, 0.8), kind: "ramp" };
         }
-
         if (obj.kind === "rail" && obj.style === "kink") {
           const midY = (obj.y1 + obj.y2) * 0.5 - 12;
-          const y = t < 0.5
-            ? lerp(obj.y1, midY, t * 2)
-            : lerp(midY, obj.y2, (t - 0.5) * 2);
+          const y = t < 0.5 ? lerp(obj.y1, midY, t * 2) : lerp(midY, obj.y2, (t - 0.5) * 2);
           const dy = t < 0.5 ? (midY - obj.y1) : (obj.y2 - midY);
-          const angle = clamp(Math.atan2(dy, span * 0.5), -0.85, 0.85);
-          return { y, angle, kind: "rail" };
+          return { y, angle: clamp(Math.atan2(dy, span * 0.5), -0.8, 0.8), kind: "rail" };
         }
-
         if (obj.kind === "rail" && obj.style === "rainbow") {
           const arcLift = Math.sin(t * Math.PI) * 34;
-          const baseLineY = lerp(obj.y1, obj.y2, t);
-          const y = baseLineY - arcLift;
+          const y = lerp(obj.y1, obj.y2, t) - arcLift;
           const slopeApprox = (obj.y2 - obj.y1) / span - Math.cos(t * Math.PI) * Math.PI * (34 / span);
-          const angle = clamp(Math.atan(slopeApprox), -0.85, 0.85);
-          return { y, angle, kind: "rail" };
+          return { y, angle: clamp(Math.atan(slopeApprox), -0.8, 0.8), kind: "rail" };
         }
-
         if (obj.kind === "rail" && obj.style === "step") {
-          if (t < 0.45) {
-            const subT = t / 0.45;
-            const y = lerp(obj.y1, obj.y1 - 8, subT);
-            return { y, angle: -0.14, kind: "rail" };
-          }
-          if (t < 0.55) {
-            const dropT = (t - 0.45) / 0.1;
-            const y = lerp(obj.y1 - 8, obj.y2 + 6, dropT);
-            return { y, angle: 0.45, kind: "rail" };
-          }
-          const subT = (t - 0.55) / 0.45;
-          const y = lerp(obj.y2 + 6, obj.y2, subT);
-          return { y, angle: -0.08, kind: "rail" };
+          if (t < 0.45) { return { y: lerp(obj.y1, obj.y1 - 8, t / 0.45), angle: -0.14, kind: "rail" }; }
+          if (t < 0.55) { return { y: lerp(obj.y1 - 8, obj.y2 + 6, (t - 0.45) / 0.1), angle: 0.42, kind: "rail" }; }
+          return { y: lerp(obj.y2 + 6, obj.y2, (t - 0.55) / 0.45), angle: -0.08, kind: "rail" };
         }
 
         const y = obj.y1 + t * (obj.y2 - obj.y1);
-        const angle = clamp(Math.atan2(obj.y2 - obj.y1, span), -0.85, 0.85);
-        return { y, angle, kind: obj.kind };
+        return { y, angle: clamp(Math.atan2(obj.y2 - obj.y1, span), -0.8, 0.8), kind: obj.kind };
       }
 
-      function getSinglePointSurface(x, currentY, grounded) {
-        const tInfo = terrainInfoAt(x);
+      function getSinglePointSurface(wx, currentY, grounded) {
+        const tInfo = terrainInfoAt(wx);
         let bestY = tInfo.y;
         let bestAngle = tInfo.angle;
         let bestKind = "ground";
         let isStairs = tInfo.isStairs;
         let stairDir = tInfo.stairDir;
 
-        const maxAboveSnap = grounded ? 18 : 14;
-        const maxBelowSnap = grounded ? 18 : 12;
+        const maxAboveSnap = grounded ? 18 : 22;
+        const maxBelowSnap = grounded ? 28 : 16;
 
         for (const obj of game.placedObjects) {
-          const sample = samplePlacedObjectAt(obj, x);
+          const sample = samplePlacedObjectAt(obj, wx);
           if (!sample) { continue; }
           const targetY = sample.y;
           const canSnap = currentY <= targetY + maxBelowSnap && targetY - currentY <= maxAboveSnap;
@@ -1158,25 +1215,46 @@
             stairDir = null;
           }
         }
+
+        for (const obs of game.obstacles) {
+          if (!isDeckTopObstacleType(obs.type)) { continue; }
+          if (wx < obs.x - 2 || wx > obs.x + obs.width + 2) { continue; }
+          const topY = obs.groundY - obs.height;
+          const canSnap = currentY <= topY + maxBelowSnap && topY - currentY <= maxAboveSnap;
+          if (canSnap && topY <= bestY + 4) {
+            bestY = topY;
+            bestAngle = 0;
+            bestKind = "deck";
+            isStairs = false;
+            stairDir = null;
+          }
+        }
+
         return { y: bestY, angle: bestAngle, kind: bestKind, isStairs, stairDir };
       }
 
-      function solveSurfaceContact(centerX, centerY, grounded) {
-        if (!player.onBoard) {
-          return getSinglePointSurface(centerX, centerY, grounded);
+      function solveSurfaceContact(centerWX, centerY, grounded) {
+        const midSurface = getSinglePointSurface(centerWX, centerY, grounded);
+        if (!grounded) {
+          return {
+            y: midSurface.y,
+            angle: midSurface.angle,
+            kind: midSurface.kind,
+            isStairs: midSurface.isStairs,
+            stairDir: midSurface.stairDir
+          };
         }
-        const isBmx = game.rideType === "bmx";
-        const rearOffset = isBmx ? BMX.rearWheelX : BOARD.rearWheelX;
-        const frontOffset = isBmx ? BMX.frontWheelX : BOARD.frontWheelX;
 
-        const rearSurface = getSinglePointSurface(centerX + rearOffset, centerY, grounded);
-        const frontSurface = getSinglePointSurface(centerX + frontOffset, centerY, grounded);
-        const midSurface = getSinglePointSurface(centerX, centerY, grounded);
+        const rearOffset = BOARD.rearWheelX * player.facing;
+        const frontOffset = BOARD.frontWheelX * player.facing;
+        const rearSurface = getSinglePointSurface(centerWX + rearOffset, centerY, grounded);
+        const frontSurface = getSinglePointSurface(centerWX + frontOffset, centerY, grounded);
 
-        const spanX = Math.max(1, frontOffset - rearOffset);
-        const wheelSlope = clamp(Math.atan2(frontSurface.y - rearSurface.y, spanX), -0.95, 0.85);
+        const dx = (centerWX + frontOffset) - (centerWX + rearOffset);
+        const dy = frontSurface.y - rearSurface.y;
+        const wheelSlope = clamp(Math.atan2(dy, Math.abs(dx) || 1) * player.facing, -0.85, 0.75);
 
-        let highestContactY = Math.min(rearSurface.y, frontSurface.y, midSurface.y);
+        const highestContactY = Math.min(rearSurface.y, frontSurface.y, midSurface.y);
         let chosen = rearSurface.y <= frontSurface.y ? rearSurface : frontSurface;
         if (midSurface.y < chosen.y - 1) {
           chosen = midSurface;
@@ -1192,164 +1270,139 @@
         };
       }
 
-      function updateManualAndLean(dt, support) {
-        const leftHeld = game.keysDown.has("ArrowLeft");
-        const rightHeld = game.keysDown.has("ArrowRight");
-        const dirInput = (rightHeld ? 1 : 0) - (leftHeld ? 1 : 0);
+      function updateFatigue(dt) {
+        if (game.fatigueReminderCooldown > 0) {
+          game.fatigueReminderCooldown = Math.max(0, game.fatigueReminderCooldown - dt);
+        }
+        if (game.difficulty !== "hard") {
+          player.fatigue = 0;
+          player.fatigueCooldown = 0;
+          return;
+        }
+        if (player.fatigueCooldown > 0) {
+          player.fatigueCooldown = Math.max(0, player.fatigueCooldown - dt);
+        } else {
+          player.fatigue = Math.max(0, player.fatigue - dt * 16);
+        }
+      }
+
+      function updatePitchAndLean(dt, support) {
+        const leanBackHeld = game.keysDown.has("ArrowLeft") || game.touchState.leanLeft || game.gamepadInput.leanLeft;
+        const leanForwardHeld = game.keysDown.has("ArrowRight") || game.touchState.leanRight || game.gamepadInput.leanRight;
+        const leanInput = (leanForwardHeld ? 1 : 0) - (leanBackHeld ? 1 : 0);
+        const trickModHeld = game.spaceHeld || game.touchState.ollieHeld;
 
         if (player.trickCooldown > 0) {
           player.trickCooldown = Math.max(0, player.trickCooldown - dt);
         }
 
-        if (!player.onBoard) {
-          player.manualMode = null;
-          player.manualBalance = lerp(player.manualBalance, 0, Math.min(1, dt * 16));
-          player.airLean = 0;
-          return;
-        }
-
         if (player.airborne) {
           player.manualMode = null;
-          player.manualBalance = lerp(player.manualBalance, 0, Math.min(1, dt * 14));
-          if (!game.spaceHeld && !player.trickActive && dirInput !== 0) {
-            player.airLean = clamp(
-              normalizeAngle(player.airLean + dirInput * AIR_LEAN_SPEED * dt),
-              -0.78,
-              0.78
-            );
-          } else if (!game.spaceHeld && !player.trickActive && dirInput === 0) {
-            player.airLean = lerp(player.airLean, 0, Math.min(1, dt * 2.4));
+          player.wheelieAngle = lerp(player.wheelieAngle, 0, Math.min(1, dt * 14));
+
+          if (!trickModHeld && !player.trickActive && leanInput !== 0) {
+            const deltaPitch = leanInput * AIR_PITCH_RATE * dt;
+            player.airPitch = normalizeAngle(player.airPitch + deltaPitch);
+            player.flipAccumulator += deltaPitch;
+
+            if (Math.abs(player.flipAccumulator) >= Math.PI * 1.45) {
+              const flipName = player.flipAccumulator < 0 ? "BACKFLIP" : "FRONTFLIP";
+              player.flipAccumulator = 0;
+              addComboItem(flipName, 260);
+              addPopup(`${flipName} +260`, worldToScreenX(player.worldX), player.y - 68);
+            }
+          } else if (!trickModHeld && !player.trickActive && leanInput === 0) {
+            player.airPitch = lerpAngle(player.airPitch, 0, Math.min(1, dt * 1.2));
           }
           return;
         }
 
-        player.airLean = 0;
+        player.airPitch = 0;
+        player.flipAccumulator = 0;
 
-        const canManual = !player.airborne && !support.isStairs && Math.abs(support.angle) < 0.06;
-        if (canManual && !game.spaceHeld && dirInput !== 0) {
-          player.manualMode = dirInput > 0 ? "nose-manual" : "manual";
-          player.manualBalance = lerp(player.manualBalance, dirInput, Math.min(1, dt * 12));
-          if (player.comboItems.length === 0) {
-            const label = game.rideType === "bmx"
-              ? (player.manualMode === "nose-manual" ? "NOSE WHEELIE" : "WHEELIE")
-              : (player.manualMode === "nose-manual" ? "NOSE MANUAL" : "MANUAL");
-            addComboItem(label, 80);
-          }
-          player.comboScore += dt * 45;
-        } else if (!player.manualMode) {
-          player.manualBalance = lerp(player.manualBalance, 0, Math.min(1, dt * 14));
-        } else {
-          if (!canManual || game.spaceHeld) {
-            const hadCombo = player.comboItems.length > 0;
-            player.manualMode = null;
-            player.manualBalance = lerp(player.manualBalance, 0, Math.min(1, dt * 14));
-            if (hadCombo && !player.grinding && !player.airborne) {
-              bankCombo();
+        if (!support.isStairs && Math.abs(support.angle) < 0.08 && leanInput !== 0) {
+          const targetWheelie = leanInput * MAX_WHEELIE_RAD;
+          player.wheelieAngle = clamp(
+            lerp(player.wheelieAngle, targetWheelie, Math.min(1, dt * 8.5)),
+            -MAX_WHEELIE_RAD,
+            MAX_WHEELIE_RAD
+          );
+          player.manualMode = leanInput > 0 ? "nose-manual" : "manual";
+
+          if (Math.abs(player.wheelieAngle) > 0.14) {
+            if (player.comboItems.length === 0) {
+              addComboItem(player.manualMode === "nose-manual" ? "NOSE MANUAL" : "MANUAL", 85);
             }
-          } else if (dirInput !== 0) {
-            player.manualMode = dirInput > 0 ? "nose-manual" : "manual";
-            player.manualBalance = lerp(player.manualBalance, dirInput, Math.min(1, dt * 12));
-            player.comboScore += dt * 45;
-          } else {
-            player.manualBalance = lerp(
-              player.manualBalance,
-              player.manualMode === "nose-manual" ? 0.65 : -0.65,
-              Math.min(1, dt * 8)
-            );
-            player.comboScore += dt * 40;
+            player.comboScore += dt * 50;
           }
-        }
-      }
-
-      function toggleBoardMount() {
-        if (!game.running || game.paused || game.gameOver || game.editMode) { return; }
-        const label = game.rideType === "bmx" ? "BIKE" : "BOARD";
-        if (player.onBoard) {
-          player.onBoard = false;
-          player.grinding = false;
-          player.manualMode = null;
-          player.manualBalance = 0;
-          player.airLean = 0;
-          player.parkedBoardX = player.x;
-          player.parkedBoardY = player.y;
-          cancelCombo();
-          addPopup(`OFF ${label} · WORLD STOPPED`, player.x, player.y - 48);
         } else {
-          player.onBoard = true;
-          player.facing = 1;
-          player.walkCycle = 0;
+          const hadCombo = player.comboItems.length > 0 && !player.grinding;
           player.manualMode = null;
-          player.manualBalance = 0;
-          player.airLean = 0;
-          player.boardX = 0;
-          player.boardY = 0;
-          player.boardPitch = 0;
-          player.boardFlip = 0;
-          player.boardSpin = 0;
-          player.barSpinAngle = 0;
-          player.tailWhipAngle = 0;
-          player.canCanAmount = 0;
-          player.trickActive = false;
-          player.trickCooldown = 0;
-          const snapped = solveSurfaceContact(player.x, player.y, true);
-          player.y = snapped.y;
-          player.previousY = snapped.y;
-          player.lastGroundY = snapped.y;
-          player.surfaceAngle = snapped.angle;
-          addPopup(`ON ${label}`, player.x, player.y - 48);
+          player.wheelieAngle = lerp(player.wheelieAngle, 0, Math.min(1, dt * 11));
+          if (Math.abs(player.wheelieAngle) < 0.01) { player.wheelieAngle = 0; }
+          if (hadCombo && Math.abs(player.wheelieAngle) < 0.08) {
+            bankCombo();
+          }
         }
       }
 
       function beginJumpOrOllie() {
-        if (!game.running || game.paused || game.gameOver || game.editMode || player.airborne) {
+        if (!game.running || game.paused || game.gameOver || game.completed || game.editMode || player.airborne) {
           return;
         }
-        if (!player.onBoard) {
-          player.airborne = true;
-          player.jumpTime = 0;
-          player.velocityY = -player.jumpPower * 0.95;
-          player.crouch = 0.7;
-          createDust(player.x, player.y, 4);
-          return;
+        if (game.difficulty === "hard") {
+          if (player.fatigueCooldown > 0 || player.fatigue >= 100) {
+            if (game.fatigueReminderCooldown <= 0) {
+              addPopup("FATIGUED — WAIT FOR COOLDOWN", worldToScreenX(player.worldX), player.y - 56);
+              game.fatigueReminderCooldown = REMINDER_COOLDOWN_SECONDS;
+            }
+            return;
+          }
+          player.fatigue = clamp(player.fatigue + 36, 0, 100);
+          if (player.fatigue >= 100) {
+            player.fatigueCooldown = 2.2;
+            addPopup("OLLIE FATIGUE COOLDOWN!", worldToScreenX(player.worldX), player.y - 68);
+            game.fatigueReminderCooldown = REMINDER_COOLDOWN_SECONDS;
+          }
         }
+
         if (player.grinding) {
-          const grindName = game.rideType === "bmx" ? "PEG GRIND" : "GRIND";
-          addComboItem(grindName, 85);
+          addComboItem("GRIND", 85);
         }
-        const slopePopBoost = player.surfaceAngle < -0.05 ? Math.min(200, -player.surfaceAngle * 260) : 0;
+        const preset = DIFFICULTY_PRESETS[game.difficulty] || DIFFICULTY_PRESETS.easy;
+        const slopePopBoost = player.surfaceAngle < -0.05 ? Math.min(180, -player.surfaceAngle * 240) : 0;
+        const baseJump = player.jumpPower * (preset.jumpPowerScale ?? 1.0);
         player.grinding = false;
         player.manualMode = null;
-        player.manualBalance = 0;
         player.airborne = true;
         player.jumpTime = 0;
-        player.airLean = 0;
-        player.velocityY = -(player.jumpPower + slopePopBoost);
+        player.airPitch = player.wheelieAngle;
+        player.flipAccumulator = player.wheelieAngle;
+        player.wheelieAngle = 0;
+        player.velocityY = -(baseJump + 25 + slopePopBoost);
         player.boardX = 0;
-        player.boardY = 0;
-        player.boardPitch = 0;
+        player.boardY = -2;
+        player.boardPitch = -0.14;
         player.boardFlip = 0;
         player.boardSpin = 0;
-        player.barSpinAngle = 0;
-        player.tailWhipAngle = 0;
-        player.canCanAmount = 0;
         player.trickActive = false;
         player.trickCooldown = 0;
-        player.currentTrick = game.rideType === "bmx" ? "BUNNY HOP" : "OLLIE";
+        player.currentTrick = "OLLIE";
         player.tricksThisJump.length = 0;
         player.crouch = 1;
-        player.legTuck = 0;
+        player.legTuck = 0.12;
         if (player.comboItems.length > 0) {
-          addComboItem(player.currentTrick, 55);
+          addComboItem("OLLIE", 55);
         }
-        createDust(player.x - 7, player.y, 4);
+        const tailScreenX = worldToScreenX(player.worldX) + BOARD.tailX * player.facing;
+        createDust(tailScreenX, player.y, 7);
       }
 
       function performTrick(key) {
-        if (!game.running || game.paused || game.gameOver || game.editMode) { return; }
-        if (!player.onBoard || player.descendingStairs || !game.spaceHeld || !player.airborne) { return; }
+        if (!game.running || game.paused || game.gameOver || game.completed || game.editMode) { return; }
+        if (player.descendingStairs || !player.airborne) { return; }
         if (player.trickActive || player.trickCooldown > 0) { return; }
-        const trickSet = game.rideType === "bmx" ? bmxTricks : skateTricks;
-        const trick = trickSet[key];
+        const trick = skateTricks[key];
         if (!trick) { return; }
         const landingTime = estimateLandingTime();
         if (landingTime < 0.14) { return; }
@@ -1361,25 +1414,17 @@
         player.trickTime = 0;
         player.trickDuration = Math.min(0.36, Math.max(0.2, landingTime * 0.62));
 
-        if (game.rideType === "bmx") {
-          player.trickStartBar = player.barSpinAngle;
-          player.trickTargetBar = player.barSpinAngle + (trick.bar || 0);
-          player.trickStartWhip = player.tailWhipAngle;
-          player.trickTargetWhip = player.tailWhipAngle + (trick.whip || 0);
-          player.trickHasCanCan = Boolean(trick.canCan);
-        } else {
-          player.trickStartFlip = player.boardFlip;
-          player.trickTargetFlip = player.boardFlip + trick.flip;
-          player.trickStartSpin = player.boardSpin;
-          player.trickTargetSpin = player.boardSpin + trick.spin;
-        }
+        player.trickStartFlip = player.boardFlip;
+        player.trickTargetFlip = player.boardFlip + trick.flip;
+        player.trickStartSpin = player.boardSpin;
+        player.trickTargetSpin = player.boardSpin + trick.spin;
 
         addComboItem(trick.name, trick.points);
-        addPopup(trick.name, player.x + 10, player.y - 58);
+        addPopup(trick.name, worldToScreenX(player.worldX) + 10, player.y - 58);
       }
 
       function estimateLandingTime() {
-        const support = solveSurfaceContact(player.x, player.y, false);
+        const support = solveSurfaceContact(player.worldX, player.y, false);
         const distance = support.y - player.y;
         const a = 0.5 * player.gravity;
         const b = player.velocityY;
@@ -1399,7 +1444,7 @@
         if (player.comboItems.length === 0) { return; }
         const total = Math.floor(player.comboScore * player.comboMultiplier);
         game.score += total;
-        addPopup(`+${total} BANKED`, player.x + 14, player.y - 68);
+        addPopup(`+${total} BANKED`, worldToScreenX(player.worldX) + 14, player.y - 68);
         player.comboItems.length = 0;
         player.comboScore = 0;
         player.comboMultiplier = 1;
@@ -1414,30 +1459,29 @@
       function updateOllie() {
         if (!player.airborne) { return; }
         const height = Math.max(0, player.lastGroundY - player.y);
-        const normalizedHeight = clamp(height / 105, 0, 1);
-        if (!player.onBoard) {
-          player.legTuck = clamp(normalizedHeight * 0.6, 0, 0.6);
-          return;
-        }
-        const pitchMax = game.rideType === "bmx" ? -0.22 : -0.18;
+        const normalizedHeight = clamp(height / 100, 0, 1);
+        const popSnapSec = 0.065;
+        const levelOutSec = 0.17;
+        const pitchMax = -0.28;
+
         if (player.velocityY < 0) {
-          if (player.jumpTime < 0.09) {
-            const pop = smoothStep(player.jumpTime / 0.09);
-            player.boardPitch = lerp(0, pitchMax, pop);
-            player.boardY = lerp(0, -2, pop);
-            player.crouch = 1 - pop;
-            player.legTuck = 0.08;
+          if (player.jumpTime < popSnapSec) {
+            const pop = smoothStep(player.jumpTime / popSnapSec);
+            player.boardPitch = lerp(-0.14, pitchMax, pop);
+            player.boardY = lerp(-2, -5, pop);
+            player.crouch = 1 - pop * 0.6;
+            player.legTuck = lerp(0.12, 0.36, pop);
           } else {
-            const level = smoothStep(clamp((player.jumpTime - 0.09) / 0.22, 0, 1));
-            player.boardPitch = lerp(pitchMax, 0, level);
-            player.boardY = -2 - normalizedHeight * 4;
+            const level = smoothStep(clamp((player.jumpTime - popSnapSec) / levelOutSec, 0, 1));
+            player.boardPitch = lerp(pitchMax, 0.02, level);
+            player.boardY = lerp(-5, -3, level) - normalizedHeight * 4;
             player.crouch = 0;
-            player.legTuck = clamp(0.18 + normalizedHeight * 0.65, 0, 0.85);
+            player.legTuck = clamp(lerp(0.36, 0.92, level) + normalizedHeight * 0.12, 0.3, 0.96);
           }
         } else {
-          player.boardY = -2 - normalizedHeight * 3;
-          if (!player.trickActive) { player.boardPitch *= 0.72; }
-          player.legTuck = clamp(normalizedHeight * 0.7, 0.08, 0.8);
+          player.boardY = -3 - normalizedHeight * 3;
+          if (!player.trickActive) { player.boardPitch = lerp(player.boardPitch, 0, 0.25); }
+          player.legTuck = clamp(0.85 - normalizedHeight * 0.25, 0.2, 0.85);
         }
       }
 
@@ -1448,117 +1492,44 @@
         const progress = clamp(player.trickTime / duration, 0, 1);
         const eased = smoothStep(progress);
 
-        if (game.rideType === "bmx") {
-          player.barSpinAngle = lerp(player.trickStartBar, player.trickTargetBar, eased);
-          player.tailWhipAngle = lerp(player.trickStartWhip, player.trickTargetWhip, eased);
-          player.canCanAmount = player.trickHasCanCan ? Math.sin(progress * Math.PI) : 0;
-          player.boardY += Math.sin(progress * Math.PI) * 2;
-        } else {
-          player.boardFlip = lerp(player.trickStartFlip, player.trickTargetFlip, eased);
-          player.boardSpin = lerp(player.trickStartSpin, player.trickTargetSpin, eased);
-          player.boardY += Math.sin(progress * Math.PI) * 2.5;
-        }
+        player.boardFlip = lerp(player.trickStartFlip, player.trickTargetFlip, eased);
+        player.boardSpin = lerp(player.trickStartSpin, player.trickTargetSpin, eased);
+        player.boardY += Math.sin(progress * Math.PI) * 2.5;
 
         if (progress >= 1) {
           player.trickActive = false;
           player.boardFlip = 0;
           player.boardSpin = 0;
-          player.barSpinAngle = 0;
-          player.tailWhipAngle = 0;
-          player.canCanAmount = 0;
           player.boardPitch = 0;
         }
       }
 
-      function segmentIntersectsVerticalWall(xA, yA, xB, yB, wallX, wallTopY, wallBottomY) {
-        const minWallY = Math.min(wallTopY, wallBottomY);
-        const maxWallY = Math.max(wallTopY, wallBottomY);
-        if (maxWallY - minWallY <= 2) { return false; }
-
-        const minX = Math.min(xA, xB);
-        const maxX = Math.max(xA, xB);
-        if (wallX < minX - 2 || wallX > maxX + 2) { return false; }
-
-        let yAtWall = Math.max(yA, yB);
-        if (Math.abs(xB - xA) > 0.0001) {
-          const t = clamp((wallX - xA) / (xB - xA), 0, 1);
-          yAtWall = lerp(yA, yB, t);
-        }
-
-        const segMinY = Math.min(yA, yB);
-        const segMaxY = Math.max(yA, yB);
-        return (
-          (yAtWall >= minWallY && yAtWall <= maxWallY) ||
-          (segMaxY >= minWallY + 2 && segMinY <= maxWallY - 2)
-        );
-      }
-
       function checkBlockFaceWallSlam() {
-        if (!player.onBoard) { return false; }
-        const frontReach = game.rideType === "bmx" ? 18 : 12;
-        const rearReach = game.rideType === "bmx" ? -18 : -12;
-        const prevFrontX = player.x + frontReach;
-        const currFrontX = player.x + frontReach;
-        const currRearX = player.x + rearReach;
-        const prevFootY = player.previousY;
-        const currFootY = player.y;
+        const frontX = player.worldX + 15 * player.facing;
+        const rearX = player.worldX - 13 * player.facing;
 
         for (const obj of game.placedObjects) {
           if (obj.kind === "obstacle") {
             const boxTopY = obj.y1;
-            const boxBottomY = obj.y2;
-            const landingTolerance = 12;
-            const isLandingOnTop =
+            const canLandTop = isDeckTopObstacleType(obj.style);
+            const landingOnTop =
+              canLandTop &&
               player.velocityY >= 0 &&
-              prevFootY <= boxTopY + landingTolerance &&
-              currFootY >= boxTopY - 3 &&
-              currFrontX > obj.x1 + 2 &&
-              currRearX < obj.x2 - 2;
+              player.previousY <= boxTopY + 18 &&
+              player.y >= boxTopY - 4 &&
+              Math.max(frontX, rearX) > obj.x1 + 2 &&
+              Math.min(frontX, rearX) < obj.x2 - 2;
+            if (landingOnTop) { continue; }
 
-            if (isLandingOnTop) {
-              continue;
-            }
+            const hitsLeftWall =
+              player.vx > 0 &&
+              player.worldX + 13 >= obj.x1 - 2 &&
+              player.worldX - 13 <= obj.x1 + 10 &&
+              player.y > boxTopY + 6;
 
-            const hitsFrontWall = segmentIntersectsVerticalWall(
-              prevFrontX,
-              prevFootY - 4,
-              currFrontX,
-              currFootY - 2,
-              obj.x1,
-              boxTopY + 8,
-              boxBottomY
-            );
-            if (hitsFrontWall && currFootY > boxTopY + 8 && player.y - 32 < boxBottomY) {
-              wipeout("BLOCK FACE SLAM");
+            if (hitsLeftWall) {
+              wipeout(obj.style === "table" ? "PICNIC TABLE" : obj.style === "ledge" ? "LEDGE BLOCK" : "BLOCK SLAM");
               return true;
-            }
-          } else if (obj.kind === "ramp") {
-            const baseY = obj.baseY || Math.max(obj.y1, obj.y2);
-            const isDownwardRamp = obj.y1 < obj.y2 - 3;
-
-            if (isDownwardRamp) {
-              const landingTolerance = 11;
-              const landingOnSlope =
-                player.velocityY >= 0 &&
-                prevFootY <= obj.y1 + landingTolerance &&
-                currFootY >= obj.y1 - 3 &&
-                currFrontX >= obj.x1 - 2;
-
-              if (!landingOnSlope) {
-                const hitsLandingVerticalWall = segmentIntersectsVerticalWall(
-                  prevFrontX,
-                  prevFootY - 4,
-                  currFrontX,
-                  currFootY - 2,
-                  obj.x1,
-                  obj.y1 + 6,
-                  baseY
-                );
-                if (hitsLandingVerticalWall) {
-                  wipeout("RAMP VERTICAL WALL");
-                  return true;
-                }
-              }
             }
           }
         }
@@ -1566,87 +1537,88 @@
       }
 
       function land(groundY, surfaceAngle, supportKind) {
-        let landingManualMode = null;
-        let landingManualBalance = 0;
+        const totalPitch = normalizeAngle(player.airPitch + player.boardPitch);
+        const graphDeg = getGraphAngleDeg(totalPitch);
+        const roundedDeg = Math.round(graphDeg);
 
-        if (player.onBoard) {
-          const relAngle = normalizeAngle(player.airLean + player.boardPitch);
-          const relDeg = (relAngle * 180) / Math.PI;
-          if (Math.abs(relDeg) > MAX_SAFE_LANDING_DEG) {
-            player.y = groundY;
-            player.previousY = groundY;
-            player.velocityY = 0;
-            player.airborne = false;
-            wipeout("OVER-ROTATED LANDING");
-            return;
-          }
-          const isFlat = supportKind === "ground" && Math.abs(surfaceAngle) < 0.035;
-          if (isFlat && relDeg > MANUAL_ENTRY_MIN_DEG) {
+        if (graphDeg < 0) {
+          player.y = Math.min(groundY, terrainHeightAt(player.worldX));
+          player.previousY = player.y;
+          player.velocityY = 0;
+          player.vx = 0;
+          player.airborne = false;
+          wipeout(`BELOW 0° LANDING (${roundedDeg}°)`);
+          return;
+        }
+
+        const nearZero = Math.abs(graphDeg) <= FLAT_ANGLE_TOLERANCE_DEG;
+        const nearOneEighty = Math.abs(Math.abs(graphDeg) - 180) <= FLAT_ANGLE_TOLERANCE_DEG;
+        if (nearZero || nearOneEighty) {
+          player.y = Math.min(groundY, terrainHeightAt(player.worldX));
+          player.previousY = player.y;
+          player.velocityY = 0;
+          player.vx = 0;
+          player.airborne = false;
+          wipeout(`FLAT ${nearZero ? "0°" : "180°"} LANDING (${roundedDeg}°)`);
+          return;
+        }
+
+        let landingWheelieAngle = 0;
+        let landingManualMode = null;
+        const offsetFromUprightDeg = graphDeg - 90;
+
+        if (Math.abs(offsetFromUprightDeg) >= 20 && Math.abs(offsetFromUprightDeg) < 75) {
+          if (offsetFromUprightDeg > 0) {
             landingManualMode = "nose-manual";
-            landingManualBalance = clamp(relDeg / MAX_SAFE_LANDING_DEG, 0.3, 1);
-          } else if (isFlat && relDeg < -MANUAL_ENTRY_MIN_DEG) {
+            landingWheelieAngle = clamp((offsetFromUprightDeg / 60) * MAX_WHEELIE_RAD, 0.22, MAX_WHEELIE_RAD);
+          } else {
             landingManualMode = "manual";
-            landingManualBalance = -clamp(Math.abs(relDeg) / MAX_SAFE_LANDING_DEG, 0.3, 1);
+            landingWheelieAngle = -clamp((Math.abs(offsetFromUprightDeg) / 60) * MAX_WHEELIE_RAD, 0.22, MAX_WHEELIE_RAD);
           }
         }
 
-        const preset = DIFFICULTY_PRESETS[game.difficulty] || DIFFICULTY_PRESETS.easy;
         player.y = groundY;
-        player.previousY = groundY;
+        player.previousY = player.y;
         player.airborne = false;
         player.jumpTime = 0;
+        player.wheelieAngle = landingWheelieAngle;
         player.manualMode = landingManualMode;
-        player.manualBalance = landingManualBalance;
-        player.airLean = 0;
+        player.airPitch = 0;
+        player.flipAccumulator = 0;
         player.boardX = 0;
         player.boardY = 0;
         player.boardPitch = 0;
         player.boardFlip = 0;
         player.boardSpin = 0;
-        player.barSpinAngle = 0;
-        player.tailWhipAngle = 0;
-        player.canCanAmount = 0;
         player.trickActive = false;
         player.trickCooldown = 0;
         player.currentTrick = "";
         player.legTuck = 0;
         player.crouch = 0;
         player.landingCompression = 1;
+        player.velocityY = 0;
+        player.lastRampSlope = surfaceAngle < -0.05 ? surfaceAngle : 0;
+        player.surfaceAngle = surfaceAngle;
 
-        if (player.onBoard && (supportKind === "ramp" || supportKind === "rail" || Math.abs(surfaceAngle) > 0.06)) {
-          const downSlopeBoost = Math.max(0, Math.sin(surfaceAngle)) * 150 + (supportKind === "ramp" ? 40 : 20);
-          if (supportKind === "ramp" && surfaceAngle > 0.06) {
-            game.bankedRamps += 1;
-          }
-          const maxSpd = preset.maxSpeed + 145;
-          game.speed = clamp(game.speed + downSlopeBoost, preset.baseSpeed, maxSpd);
-          player.velocityY = Math.tan(clamp(surfaceAngle, -0.75, 0.75)) * game.speed;
-        } else {
-          player.velocityY = 0;
-          if (player.onBoard && supportKind === "ground" && Math.abs(surfaceAngle) < 0.04) {
-            game.bankedRamps = Math.max(0, game.bankedRamps - 1);
-          }
+        createDust(worldToScreenX(player.worldX), player.y, 5);
+
+        if (supportKind === "deck") {
+          addComboItem("DECK LAND", 135);
+          addPopup("DECK LAND +135", worldToScreenX(player.worldX) + 12, player.y - 54);
+          return;
         }
 
-        player.surfaceAngle = surfaceAngle;
-        createDust(player.x, groundY, 5);
-
-        if (!player.onBoard) { return; }
-
         if (landingManualMode) {
-          const manualLabel = game.rideType === "bmx"
-            ? (landingManualMode === "nose-manual" ? "NOSE WHEELIE" : "WHEELIE")
-            : (landingManualMode === "nose-manual" ? "NOSE MANUAL" : "MANUAL");
-          addComboItem(manualLabel, 95);
-          addPopup(manualLabel, player.x + 12, player.y - 54);
+          const label = landingManualMode === "nose-manual" ? "NOSE MANUAL" : "MANUAL";
+          addComboItem(label, 110);
+          addPopup(label, worldToScreenX(player.worldX) + 12, player.y - 54);
         }
 
         if (supportKind === "rail") {
-          const grindLabel = game.rideType === "bmx" ? "PEG GRIND" : "RAIL GRIND";
           if (!player.grinding) {
             player.grinding = true;
-            addComboItem(grindLabel, 125);
-            addPopup(grindLabel, player.x + 10, player.y - 52);
+            addComboItem("RAIL GRIND", 125);
+            addPopup("RAIL GRIND", worldToScreenX(player.worldX) + 10, player.y - 52);
           }
           return;
         }
@@ -1658,29 +1630,57 @@
       }
 
       function updatePlayer(dt) {
-        const moveLeft = game.keysDown.has("ArrowLeft") || game.keysDown.has("KeyA");
-        const moveRight = game.keysDown.has("ArrowRight") || game.keysDown.has("KeyD");
         const preset = DIFFICULTY_PRESETS[game.difficulty] || DIFFICULTY_PRESETS.easy;
+        updateFatigue(dt);
 
-        if (!player.onBoard) {
-          const walkSpeed = 215;
-          let moveDir = 0;
-          if (moveLeft) { moveDir -= 1; player.facing = -1; }
-          if (moveRight) { moveDir += 1; player.facing = 1; }
-          player.x = clamp(player.x + moveDir * walkSpeed * dt, 36, WIDTH - 36);
-          if (moveDir !== 0 && !player.airborne) {
-            player.walkCycle += dt * 12;
-          } else {
-            player.walkCycle = 0;
-          }
+        const forwardHeld = game.keysDown.has("KeyW") || game.touchState.fwd || game.gamepadInput.fwd;
+        const backwardHeld = game.keysDown.has("KeyS") || game.touchState.rev || game.gamepadInput.rev;
+
+        let throttleDir = 0;
+        if (forwardHeld) { throttleDir += player.facing; }
+        if (backwardHeld) { throttleDir -= player.facing; }
+
+        if (throttleDir !== 0) {
+          const movingForwardWithFacing = throttleDir === player.facing;
+          const maxSpd = movingForwardWithFacing ? preset.maxForwardSpeed : preset.maxReverseSpeed;
+          player.vx = clamp(
+            player.vx + throttleDir * preset.accelRate * dt,
+            -preset.maxReverseSpeed,
+            maxSpd
+          );
         } else {
-          player.x = PLAYER_X;
-          player.facing = 1;
+          const drag = player.airborne ? 0.12 : 5.5;
+          player.vx = lerp(player.vx, 0, Math.min(1, dt * drag));
+          if (Math.abs(player.vx) < 2) { player.vx = 0; }
         }
 
-        const support = solveSurfaceContact(player.x, player.y, !player.airborne);
+        if (!player.airborne && Math.abs(player.surfaceAngle) > 0.025) {
+          const slopeAccel = Math.sin(player.surfaceAngle) * player.facing * 460;
+          player.vx = clamp(player.vx + slopeAccel * dt, -preset.maxReverseSpeed, preset.maxForwardSpeed);
+        }
+
+        const prevWorldX = player.worldX;
+        player.worldX = Math.max(40, Math.min(game.goalWorldX + 60, player.worldX + player.vx * dt));
+        const dx = Math.abs(player.worldX - prevWorldX);
+        game.distance += dx * preset.distanceScale;
+        if (dx > 0.1) {
+          game.score += dt * 8;
+        }
+
+        if (player.worldX >= game.goalWorldX) {
+          completeCourse();
+          return;
+        }
+
+        ensureWorldGeneratedAroundPlayer();
+
+        const leadScreenX = player.facing === 1 ? WIDTH * 0.28 : WIDTH * 0.68;
+        const desiredCamX = Math.max(0, player.worldX - leadScreenX);
+        game.cameraX = lerp(game.cameraX, desiredCamX, Math.min(1, dt * 6.5));
+
+        const support = solveSurfaceContact(player.worldX, player.y, !player.airborne);
         const groundY = support.y;
-        const hardFloorY = terrainHeightAt(player.x);
+        const hardFloorY = terrainHeightAt(player.worldX);
         player.previousY = player.y;
         player.descendingStairs = Boolean(!player.airborne && support.isStairs && support.stairDir === "down");
 
@@ -1690,11 +1690,11 @@
           player.y += player.velocityY * dt;
           if (checkBlockFaceWallSlam()) { return; }
 
-          const postJumpSupport = solveSurfaceContact(player.x, player.y, false);
+          const postJumpSupport = solveSurfaceContact(player.worldX, player.y, false);
           updateOllie();
           updateTrick(dt);
 
-          const crossedSurface = player.previousY <= postJumpSupport.y + 14 && player.y >= postJumpSupport.y && player.velocityY >= 0;
+          const crossedSurface = player.previousY <= postJumpSupport.y + 18 && player.y >= postJumpSupport.y && player.velocityY >= 0;
           const hitHardFloor = player.y >= hardFloorY && player.velocityY >= 0;
           if (crossedSurface) {
             land(postJumpSupport.y, postJumpSupport.angle, postJumpSupport.kind);
@@ -1704,64 +1704,57 @@
             if (game.gameOver) { return; }
           }
         } else {
-          const leftRampLip =
-            player.onBoard &&
-            player.prevSurfaceAngle < -0.06 &&
-            support.angle >= -0.02 &&
-            groundY > player.lastGroundY + 1;
+          if (support.angle < -0.05) {
+            player.lastRampSlope = support.angle;
+          }
 
-          if (leftRampLip) {
-            const launchSpeedScale = clamp(game.speed / 345, 0.85, 1.45);
-            const slopeSin = Math.sin(Math.abs(player.prevSurfaceAngle));
+          const leftUpRampLip =
+            player.lastRampSlope < -0.06 &&
+            support.angle >= -0.01 &&
+            support.angle <= 0.04 &&
+            groundY >= player.lastGroundY - 0.5 &&
+            player.vx > 20;
+
+          if (leftUpRampLip) {
+            const tangentVy = player.vx * Math.tan(player.lastRampSlope);
             player.airborne = true;
             player.jumpTime = 0;
-            player.airLean = 0;
-            player.velocityY = -clamp(slopeSin * game.speed * 1.25 * launchSpeedScale, 210, 660);
-            player.currentTrick = game.rideType === "bmx" ? "RAMP AIR" : "LAUNCH";
+            player.airPitch = player.lastRampSlope * 0.4;
+            player.flipAccumulator = 0;
+            player.wheelieAngle = 0;
+            player.velocityY = Math.min(-40, tangentVy);
+            player.currentTrick = "";
             player.tricksThisJump.length = 0;
-            game.bankedRamps += 1;
-            addPopup("RAMP LAUNCH", player.x + 14, player.y - 52);
+            player.lastRampSlope = 0;
           } else {
-            const groundChange = groundY - player.lastGroundY;
-            if (player.onBoard && support.isStairs && support.stairDir === "up" && groundChange < -17 && !game.spaceHeld) {
-              wipeout("STAIR FACE");
-              return;
+            if (support.angle >= -0.02) {
+              player.lastRampSlope = 0;
             }
-            if (player.onBoard && groundChange < -18 && support.kind === "ground") {
+            const groundChange = groundY - player.lastGroundY;
+            if (support.isStairs && support.stairDir === "up" && groundChange < -17 && !game.spaceHeld) {
               wipeout("STAIR FACE");
               return;
             }
 
             player.y = Math.min(groundY, hardFloorY);
-            player.velocityY = Math.tan(clamp(player.surfaceAngle, -0.75, 0.75)) * game.speed;
+            player.velocityY = 0;
             if (checkBlockFaceWallSlam()) { return; }
-            player.prevSurfaceAngle = player.surfaceAngle;
             player.surfaceAngle = lerpAngle(player.surfaceAngle, support.angle, Math.min(1, dt * 32));
 
-            if (player.onBoard && player.descendingStairs) {
+            if (player.descendingStairs) {
               player.crouch = 0.2;
               player.boardPitch = lerpAngle(player.boardPitch, 0.14, Math.min(1, dt * 20));
-              createDust(player.x - 10, player.y, 1);
+              createDust(worldToScreenX(player.worldX) - 10 * player.facing, player.y, 1);
             } else {
               player.boardPitch = 0;
               player.boardY = 0;
               player.crouch = 0;
             }
 
-            if (player.onBoard && Math.abs(player.surfaceAngle) > 0.025) {
-              const slopeAccel = Math.sin(player.surfaceAngle) * (540 + game.bankedRamps * 40);
-              game.speed = clamp(
-                game.speed + slopeAccel * dt,
-                235,
-                preset.maxSpeed + 145
-              );
-            }
-
-            if (player.onBoard && support.kind === "rail") {
-              const grindLabel = game.rideType === "bmx" ? "PEG GRIND" : "RAIL GRIND";
+            if (support.kind === "rail") {
               if (!player.grinding) {
                 player.grinding = true;
-                addComboItem(grindLabel, 125);
+                addComboItem("RAIL GRIND", 125);
               }
               player.comboScore += dt * 60;
             } else if (player.grinding && support.kind !== "rail") {
@@ -1773,71 +1766,24 @@
           }
         }
 
-        const finalFloor = terrainHeightAt(player.x);
-        if (player.y >= finalFloor) {
+        const finalFloor = terrainHeightAt(player.worldX);
+        if (!player.airborne && player.y >= finalFloor && support.kind === "ground") {
           player.y = finalFloor;
-          if (player.airborne && player.velocityY >= 0) {
-            land(finalFloor, 0, "ground");
-            if (game.gameOver) { return; }
-          } else {
-            if (player.velocityY > 0) { player.velocityY = 0; }
-            player.airborne = false;
-          }
+          if (player.velocityY > 0) { player.velocityY = 0; }
+          player.airborne = false;
         }
 
-        updateManualAndLean(dt, support);
+        updatePitchAndLean(dt, support);
         player.lastGroundY = Math.min(groundY, finalFloor);
         player.landingCompression = Math.max(0, player.landingCompression - dt * 6);
       }
 
-      function updatePlacedObjects(dt) {
-        for (let i = game.placedObjects.length - 1; i >= 0; i--) {
-          const obj = game.placedObjects[i];
-          obj.x1 -= game.speed * dt;
-          obj.x2 -= game.speed * dt;
-          if (!obj.procedural) {
-            const spanElev = getSpanFloorElevation(obj.x1, obj.x2, obj);
-            const prevBase = obj.baseY || BASE_GROUND;
-            const nextBase = clamp(spanElev.maxY, 85, HEIGHT - 20);
-            const deltaY = nextBase - prevBase;
-
-            if (obj.kind === "obstacle") {
-              const h = obj.height || (obj.y2 - obj.y1);
-              obj.y2 = nextBase;
-              obj.y1 = obj.y2 - h;
-            } else if (obj.kind === "ramp") {
-              const rise = obj.riseY || Math.max(20, obj.y1 - obj.y2);
-              const startElev = getTerrainAndObstacleFloorAt(obj.x1, obj);
-              const endElev = getTerrainAndObstacleFloorAt(obj.x2, obj);
-              obj.y1 = clamp(startElev, 85, HEIGHT - 20);
-              obj.y2 = clamp(Math.min(obj.y1 - 14, endElev - rise), 55, HEIGHT - 30);
-            } else if (obj.kind === "rail") {
-              obj.y1 = clamp(obj.y1 + deltaY, 55, HEIGHT - 30);
-              obj.y2 = clamp(obj.y2 + deltaY, 55, HEIGHT - 30);
-            }
-            obj.baseY = nextBase;
-          }
-          if (obj.x2 < -220) {
-            game.placedObjects.splice(i, 1);
-          }
-        }
-      }
-
-      function updateCourse(dt) {
-        game.nextChunkX -= game.speed * dt;
-        while (game.nextChunkX < WIDTH * 1.9) {
-          generateNextChunk();
-        }
-
-        updatePlacedObjects(dt);
-
-        for (let index = game.obstacles.length - 1; index >= 0; index--) {
-          const obstacle = game.obstacles[index];
-          obstacle.x -= game.speed * dt;
+      function updateCourse() {
+        for (const obstacle of game.obstacles) {
           obstacle.groundY = terrainHeightAt(obstacle.x + obstacle.width / 2);
-          if (!obstacle.cleared && obstacle.x + obstacle.width < player.x - 9) {
+          if (!obstacle.cleared && obstacle.x + obstacle.width < player.worldX - 9) {
             obstacle.cleared = true;
-            if (player.onBoard && player.airborne) {
+            if (player.airborne) {
               rewardObstacle(obstacle);
             }
           }
@@ -1845,56 +1791,59 @@
             wipeout(obstacle.name);
             return;
           }
-          if (obstacle.x + obstacle.width < -50) {
-            game.obstacles.splice(index, 1);
-          }
         }
 
-        for (let index = game.terrain.length - 1; index >= 0; index--) {
-          const feature = game.terrain[index];
-          feature.x -= game.speed * dt;
-          if (!feature.rewarded && feature.x + feature.totalWidth < player.x - 8) {
+        for (const feature of game.terrain) {
+          if (!feature.rewarded && feature.x + feature.totalWidth < player.worldX - 8) {
             feature.rewarded = true;
-            if (player.onBoard && feature.direction === "up" && player.tricksThisJump.length > 0) {
+            if (feature.direction === "up" && player.tricksThisJump.length > 0) {
               const bonus = 250 + player.tricksThisJump.length * 75;
               if (player.comboItems.length === 0) {
-                addComboItem(game.rideType === "bmx" ? "BUNNY HOP" : "OLLIE", 55);
+                addComboItem("OLLIE", 55);
               }
               player.comboScore += bonus;
-              addPopup(`STAIR LINE UP +${bonus}`, player.x + 18, player.y - 65);
+              addPopup(`STAIR LINE UP +${bonus}`, worldToScreenX(player.worldX) + 18, player.y - 65);
             }
-          }
-          if (feature.x + feature.totalWidth < -60) {
-            game.terrain.splice(index, 1);
           }
         }
       }
 
       function rewardObstacle(obstacle) {
         if (player.comboItems.length === 0) {
-          addComboItem(game.rideType === "bmx" ? "BUNNY HOP" : "OLLIE", 55);
+          addComboItem("OLLIE", 55);
         }
         const trickBonus = player.tricksThisJump.length * 75;
         const total = obstacle.bonus + trickBonus;
         player.comboScore += total;
-        addPopup(`${obstacle.name} +${total}`, player.x + 16, player.y - 62);
+        addPopup(`${obstacle.name} +${total}`, worldToScreenX(player.worldX) + 16, player.y - 62);
       }
 
       function checkObstacleCollision(obstacle) {
         const boxTopY = obstacle.groundY - obstacle.height;
-        const landingTolerance = 10;
+        const canLandTop = isDeckTopObstacleType(obstacle.type);
         const isLandingOnTop =
+          canLandTop &&
           player.velocityY >= 0 &&
-          player.previousY <= boxTopY + landingTolerance &&
-          player.y >= boxTopY - 3 &&
-          player.x + 12 > obstacle.x + 2 &&
-          player.x - 10 < obstacle.x + obstacle.width - 2;
+          player.previousY <= boxTopY + 18 &&
+          player.y >= boxTopY - 4 &&
+          player.worldX + 12 > obstacle.x + 2 &&
+          player.worldX - 10 < obstacle.x + obstacle.width - 2;
 
-        if (isLandingOnTop) {
-          return false;
+        if (isLandingOnTop) { return false; }
+
+        if (canLandTop) {
+          if (!player.airborne && Math.abs(player.y - boxTopY) <= 4 && player.worldX + 10 > obstacle.x && player.worldX - 10 < obstacle.x + obstacle.width) {
+            return false;
+          }
+          const hitsLeftFace =
+            player.vx > 0 &&
+            player.worldX + 12 >= obstacle.x - 2 &&
+            player.worldX - 10 <= obstacle.x + 10 &&
+            player.y > boxTopY + 5;
+          return hitsLeftFace;
         }
 
-        const playerBox = { x: player.x - 10, y: player.y - 34, width: 22, height: 30 };
+        const playerBox = { x: player.worldX - 10, y: player.y - 34, width: 22, height: 30 };
         const obstacleBox = {
           x: obstacle.x + 4,
           y: boxTopY + 7,
@@ -1909,16 +1858,53 @@
         );
       }
 
+      function formatTimeMMSS(sec) {
+        const totalSec = Math.max(0, Math.floor(sec));
+        const mins = Math.floor(totalSec / 60);
+        const rem = totalSec % 60;
+        return `${String(mins).padStart(2, "0")}:${String(rem).padStart(2, "0")}`;
+      }
+
+      function completeCourse() {
+        if (game.completed || game.gameOver) { return; }
+        game.completed = true;
+        game.running = false;
+        game.editMode = false;
+        player.vx = 0;
+        player.manualMode = null;
+        editorBar.classList.remove("active");
+        editToggleTopBtn.classList.remove("active");
+        syncTouchControlsVisibility();
+        bankCombo();
+        const diffBonus = game.difficulty === "hard" ? 2500 : game.difficulty === "medium" ? 1000 : 500;
+        game.score += diffBonus;
+        const finalScore = Math.floor(game.score);
+        if (finalScore > game.highScore) {
+          game.highScore = finalScore;
+          localStorage.setItem("tinyDinoHighScore", String(game.highScore));
+        }
+        addPopup(`GOAL COMPLETE! +${diffBonus}`, worldToScreenX(player.worldX), player.y - 72);
+        const diffLabel = (DIFFICULTY_PRESETS[game.difficulty] || DIFFICULTY_PRESETS.easy).label;
+        overlayTitle.textContent = "Goal Complete!";
+        overlayText.textContent =
+          `${diffLabel} #${game.mapSeed} · Time: ${formatTimeMMSS(game.elapsed)} · ` +
+          `Score: ${finalScore.toLocaleString()} · Best: ${Math.floor(game.highScore).toLocaleString()}`;
+        menuStepMain.hidden = true;
+        menuStepDifficulty.hidden = false;
+        overlay.hidden = false;
+        drawPreview();
+      }
+
       function wipeout(reason) {
-        if (game.gameOver) { return; }
+        if (game.gameOver || game.completed) { return; }
         game.gameOver = true;
         game.running = false;
         game.editMode = false;
-        game.bankedRamps = 0;
+        player.vx = 0;
         player.manualMode = null;
-        player.manualBalance = 0;
         editorBar.classList.remove("active");
         editToggleTopBtn.classList.remove("active");
+        syncTouchControlsVisibility();
         player.crashAngle = Math.random() < 0.5 ? -0.45 : 0.45;
         cancelCombo();
         const finalScore = Math.floor(game.score);
@@ -1926,18 +1912,18 @@
           game.highScore = finalScore;
           localStorage.setItem("tinyDinoHighScore", String(game.highScore));
         }
-        addPopup(`WIPEOUT: ${reason}`, player.x + 14, player.y - 58);
-        createCrashParticles(player.x, player.y - 18, 12);
+        addPopup(`WIPEOUT: ${reason}`, worldToScreenX(player.worldX) + 14, player.y - 58);
+        createCrashParticles(worldToScreenX(player.worldX), player.y - 18, 12);
         window.setTimeout(showGameOver, 600);
       }
 
       function showGameOver() {
+        if (game.completed) { return; }
         const diffLabel = (DIFFICULTY_PRESETS[game.difficulty] || DIFFICULTY_PRESETS.easy).label;
         overlayTitle.textContent = "Wipeout";
         overlayText.textContent =
-          `${diffLabel} #${game.mapSeed} | ` +
-          `Score: ${Math.floor(game.score).toLocaleString()} | ` +
-          `Best: ${Math.floor(game.highScore).toLocaleString()}`;
+          `${diffLabel} #${game.mapSeed} · Time: ${formatTimeMMSS(game.elapsed)} · ` +
+          `Score: ${Math.floor(game.score).toLocaleString()} · Best: ${Math.floor(game.highScore).toLocaleString()}`;
         menuStepMain.hidden = true;
         menuStepDifficulty.hidden = false;
         overlay.hidden = false;
@@ -1951,13 +1937,9 @@
       function createDust(x, y, count) {
         for (let index = 0; index < count; index++) {
           game.particles.push({
-            type: "dust",
-            x, y,
-            vx: -25 - Math.random() * 55,
-            vy: -8 - Math.random() * 25,
-            size: 1 + Math.random() * 2,
-            life: 0.3 + Math.random() * 0.2,
-            maxLife: 0.5
+            type: "dust", x, y,
+            vx: -25 - Math.random() * 55, vy: -8 - Math.random() * 25,
+            size: 1 + Math.random() * 2, life: 0.3 + Math.random() * 0.2, maxLife: 0.5
           });
         }
       }
@@ -1967,13 +1949,9 @@
           const angle = Math.random() * Math.PI * 2;
           const speed = 55 + Math.random() * 130;
           game.particles.push({
-            type: "crash",
-            x, y,
-            vx: Math.cos(angle) * speed,
-            vy: Math.sin(angle) * speed,
-            size: 1.5 + Math.random() * 3,
-            life: 0.45 + Math.random() * 0.45,
-            maxLife: 0.9
+            type: "crash", x, y,
+            vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
+            size: 1.5 + Math.random() * 3, life: 0.45 + Math.random() * 0.45, maxLife: 0.9
           });
         }
       }
@@ -1999,22 +1977,10 @@
       }
 
       function update(dt) {
-        const preset = DIFFICULTY_PRESETS[game.difficulty] || DIFFICULTY_PRESETS.easy;
         game.elapsed += dt;
-
-        if (player.onBoard) {
-          game.distance += game.speed * dt * 0.01;
-          game.score += dt * 12;
-          const bankBonus = Math.min(115, game.bankedRamps * 14);
-          const targetCruise = Math.min(
-            preset.maxSpeed + 135,
-            preset.baseSpeed + game.elapsed * preset.speedRamp + bankBonus
-          );
-          game.speed = lerp(game.speed, targetCruise, dt * 0.55);
-          updateCourse(dt);
-        }
-
         updatePlayer(dt);
+        if (game.gameOver || game.completed) { return; }
+        updateCourse();
         updateParticles(dt);
         updatePopups(dt);
       }
@@ -2023,6 +1989,7 @@
         ctx.save();
         drawBackground();
         drawTerrain();
+        drawGoalGate();
         drawPlacedObjects();
         drawObstacles();
         drawPlayer();
@@ -2031,7 +1998,7 @@
         drawHUD();
         if (game.editMode) {
           drawEditModeOverlay();
-        } else if (game.paused && !game.gameOver) {
+        } else if (game.paused && !game.gameOver && !game.completed) {
           drawPaused();
         }
         ctx.restore();
@@ -2042,7 +2009,7 @@
         ctx.fillRect(0, 0, WIDTH, HEIGHT);
         ctx.strokeStyle = GRID;
         ctx.lineWidth = 1;
-        const offset = (game.distance * 6) % 50;
+        const offset = ((game.cameraX % 50) + 50) % 50;
         for (let x = -offset; x < WIDTH; x += 50) {
           ctx.beginPath();
           ctx.moveTo(x, 0);
@@ -2064,15 +2031,15 @@
         ctx.lineJoin = "miter";
         ctx.lineCap = "square";
         ctx.beginPath();
-        let previousY = terrainHeightAt(0);
+        let previousY = terrainHeightAt(screenToWorldX(0));
         ctx.moveTo(0, previousY);
-        for (let x = 1; x <= WIDTH; x++) {
-          const y = terrainHeightAt(x);
+        for (let sx = 1; sx <= WIDTH; sx++) {
+          const y = terrainHeightAt(screenToWorldX(sx));
           if (y !== previousY) {
-            ctx.lineTo(x, previousY);
-            ctx.lineTo(x, y);
+            ctx.lineTo(sx, previousY);
+            ctx.lineTo(sx, y);
           } else {
-            ctx.lineTo(x, y);
+            ctx.lineTo(sx, y);
           }
           previousY = y;
         }
@@ -2080,9 +2047,47 @@
         ctx.restore();
       }
 
-      function drawSinglePlacedObject(obj, isGhost = false, blocked = false) {
+      function drawGoalGate() {
+        const gx = worldToScreenX(game.goalWorldX);
+        if (gx < -80 || gx > WIDTH + 80) { return; }
+        const gy = terrainHeightAt(game.goalWorldX);
         ctx.save();
-        if (isGhost) { ctx.globalAlpha = blocked ? 0.35 : 0.6; }
+        ctx.strokeStyle = INK;
+        ctx.fillStyle = INK;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(gx, gy);
+        ctx.lineTo(gx, gy - 110);
+        ctx.stroke();
+
+        const bannerW = 54;
+        const bannerH = 22;
+        const topY = gy - 110;
+        ctx.fillStyle = PAPER;
+        ctx.fillRect(gx, topY, bannerW, bannerH);
+        ctx.strokeRect(gx, topY, bannerW, bannerH);
+        const cell = 5.5;
+        ctx.fillStyle = INK;
+        for (let r = 0; r < 4; r++) {
+          for (let c = 0; c < 9; c++) {
+            if ((r + c) % 2 === 0) {
+              ctx.fillRect(gx + 2 + c * cell, topY + r * cell, cell, cell);
+            }
+          }
+        }
+        ctx.font = "bold 12px Courier New";
+        ctx.textAlign = "center";
+        ctx.fillText("GOAL", gx + bannerW * 0.5, topY - 12);
+        ctx.restore();
+      }
+
+      function drawSinglePlacedObject(obj, isGhost = false, blocked = false) {
+        const sx1 = worldToScreenX(obj.x1);
+        const sx2 = worldToScreenX(obj.x2);
+        if (sx2 < -260 || sx1 > WIDTH + 260) { return; }
+
+        ctx.save();
+        if (isGhost) { ctx.globalAlpha = blocked ? 0.25 : 0.6; }
         ctx.strokeStyle = INK;
         ctx.fillStyle = INK;
         ctx.lineCap = "round";
@@ -2092,43 +2097,43 @@
           const base = obj.baseY || Math.max(obj.y1, obj.y2);
           ctx.fillStyle = "rgba(21,21,21,0.08)";
           ctx.beginPath();
-          ctx.moveTo(obj.x1, base);
-          ctx.lineTo(obj.x1, obj.y1);
+          ctx.moveTo(sx1, base);
+          ctx.lineTo(sx1, obj.y1);
           if (obj.style === "curved") {
             const steps = 14;
             for (let i = 1; i <= steps; i++) {
               const t = i / steps;
-              ctx.lineTo(obj.x1 + t * (obj.x2 - obj.x1), obj.y1 + (t * t) * (obj.y2 - obj.y1));
+              ctx.lineTo(sx1 + t * (sx2 - sx1), obj.y1 + (t * t) * (obj.y2 - obj.y1));
             }
           } else {
-            ctx.lineTo(obj.x2, obj.y2);
+            ctx.lineTo(sx2, obj.y2);
           }
-          ctx.lineTo(obj.x2, base);
+          ctx.lineTo(sx2, base);
           ctx.closePath();
           ctx.fill();
 
           ctx.lineWidth = 3.2;
           ctx.beginPath();
-          ctx.moveTo(obj.x1, obj.y1);
+          ctx.moveTo(sx1, obj.y1);
           if (obj.style === "curved") {
             const steps = 14;
             for (let i = 1; i <= steps; i++) {
               const t = i / steps;
-              ctx.lineTo(obj.x1 + t * (obj.x2 - obj.x1), obj.y1 + (t * t) * (obj.y2 - obj.y1));
+              ctx.lineTo(sx1 + t * (sx2 - sx1), obj.y1 + (t * t) * (obj.y2 - obj.y1));
             }
           } else {
-            ctx.lineTo(obj.x2, obj.y2);
+            ctx.lineTo(sx2, obj.y2);
           }
           ctx.stroke();
 
           ctx.lineWidth = 2.6;
           ctx.beginPath();
           if (obj.y1 < obj.y2 - 3) {
-            ctx.moveTo(obj.x1, obj.y1);
-            ctx.lineTo(obj.x1, base);
+            ctx.moveTo(sx1, obj.y1);
+            ctx.lineTo(sx1, base);
           }
-          ctx.moveTo(obj.x2, obj.y2);
-          ctx.lineTo(obj.x2, base);
+          ctx.moveTo(sx2, obj.y2);
+          ctx.lineTo(sx2, base);
           ctx.stroke();
         } else if (obj.kind === "rail") {
           ctx.lineWidth = 4;
@@ -2137,45 +2142,38 @@
             const steps = 18;
             for (let i = 0; i <= steps; i++) {
               const t = i / steps;
-              const px = lerp(obj.x1, obj.x2, t);
+              const px = lerp(sx1, sx2, t);
               const py = lerp(obj.y1, obj.y2, t) - Math.sin(t * Math.PI) * 34;
               if (i === 0) { ctx.moveTo(px, py); } else { ctx.lineTo(px, py); }
             }
           } else if (obj.style === "step") {
-            const mid1X = lerp(obj.x1, obj.x2, 0.45);
-            const mid2X = lerp(obj.x1, obj.x2, 0.55);
-            ctx.moveTo(obj.x1, obj.y1);
+            const mid1X = lerp(sx1, sx2, 0.45);
+            const mid2X = lerp(sx1, sx2, 0.55);
+            ctx.moveTo(sx1, obj.y1);
             ctx.lineTo(mid1X, obj.y1 - 8);
             ctx.lineTo(mid2X, obj.y2 + 6);
-            ctx.lineTo(obj.x2, obj.y2);
+            ctx.lineTo(sx2, obj.y2);
           } else if (obj.style === "kink") {
-            const midX = (obj.x1 + obj.x2) * 0.5;
+            const midX = (sx1 + sx2) * 0.5;
             const midY = (obj.y1 + obj.y2) * 0.5 - 12;
-            ctx.moveTo(obj.x1, obj.y1);
+            ctx.moveTo(sx1, obj.y1);
             ctx.lineTo(midX, midY);
-            ctx.lineTo(obj.x2, obj.y2);
+            ctx.lineTo(sx2, obj.y2);
           } else {
-            ctx.moveTo(obj.x1, obj.y1);
-            ctx.lineTo(obj.x2, obj.y2);
+            ctx.moveTo(sx1, obj.y1);
+            ctx.lineTo(sx2, obj.y2);
           }
           ctx.stroke();
 
           ctx.lineWidth = 2;
           ctx.beginPath();
-          ctx.moveTo(obj.x1, obj.y1);
-          ctx.lineTo(obj.x1, Math.max(obj.y1, getTerrainAndObstacleFloorAt(obj.x1, obj)));
-          ctx.moveTo(obj.x2, obj.y2);
-          ctx.lineTo(obj.x2, Math.max(obj.y2, getTerrainAndObstacleFloorAt(obj.x2, obj)));
+          ctx.moveTo(sx1, obj.y1);
+          ctx.lineTo(sx1, Math.max(obj.y1, getTerrainAndObstacleFloorAt(obj.x1, obj)));
+          ctx.moveTo(sx2, obj.y2);
+          ctx.lineTo(sx2, Math.max(obj.y2, getTerrainAndObstacleFloorAt(obj.x2, obj)));
           ctx.stroke();
         } else {
-          drawObstacleShapeByStyle(
-            obj.style,
-            obj.x1,
-            obj.y2,
-            obj.x2 - obj.x1,
-            obj.y2 - obj.y1,
-            obj.slopeAngle || 0
-          );
+          drawObstacleShapeByStyle(obj.style, sx1, obj.y2, sx2 - sx1, obj.y2 - obj.y1, obj.slopeAngle || 0);
         }
         ctx.restore();
       }
@@ -2193,63 +2191,29 @@
           ctx.lineWidth = 2.3;
           ctx.fillStyle = PAPER;
           ctx.beginPath();
-          ctx.moveTo(4, -h + 5);
-          ctx.lineTo(w - 4, -h + 5);
-          ctx.lineTo(w - 7, 0);
-          ctx.lineTo(7, 0);
-          ctx.closePath();
-          ctx.fill();
-          ctx.stroke();
+          ctx.moveTo(4, -h + 5); ctx.lineTo(w - 4, -h + 5);
+          ctx.lineTo(w - 7, 0); ctx.lineTo(7, 0);
+          ctx.closePath(); ctx.fill(); ctx.stroke();
           ctx.fillStyle = INK;
           ctx.fillRect(2, -h + 1, w - 4, 4);
           ctx.fillRect(w * 0.5 - 5, -h - 3, 10, 3);
-          ctx.lineWidth = 1.4;
-          ctx.beginPath();
-          ctx.moveTo(w * 0.36, -h + 7);
-          ctx.lineTo(w * 0.36, -2);
-          ctx.moveTo(w * 0.64, -h + 7);
-          ctx.lineTo(w * 0.64, -2);
-          ctx.stroke();
         } else if (style === "road-cone") {
           ctx.lineWidth = 2.2;
           ctx.fillStyle = PAPER;
           ctx.beginPath();
-          ctx.moveTo(w * 0.5 - 3, -h);
-          ctx.lineTo(w * 0.5 + 3, -h);
-          ctx.lineTo(w - 4, -4);
-          ctx.lineTo(4, -4);
-          ctx.closePath();
-          ctx.fill();
-          ctx.stroke();
+          ctx.moveTo(w * 0.5 - 3, -h); ctx.lineTo(w * 0.5 + 3, -h);
+          ctx.lineTo(w - 4, -4); ctx.lineTo(4, -4);
+          ctx.closePath(); ctx.fill(); ctx.stroke();
           ctx.fillStyle = INK;
           ctx.fillRect(0, -4, w, 4);
-          ctx.beginPath();
-          ctx.moveTo(w * 0.34, -h * 0.45);
-          ctx.lineTo(w * 0.66, -h * 0.45);
-          ctx.lineTo(w * 0.74, -h * 0.25);
-          ctx.lineTo(w * 0.26, -h * 0.25);
-          ctx.closePath();
-          ctx.fill();
         } else if (style === "bench") {
-          ctx.fillRect(4, -27, 50, 4);
-          ctx.fillRect(8, -17, 46, 4);
-          ctx.fillRect(8, -29, 4, 15);
-          ctx.fillRect(49, -29, 4, 15);
-          ctx.fillRect(13, -13, 4, 14);
-          ctx.fillRect(44, -13, 4, 14);
+          ctx.fillRect(4, -27, 50, 4); ctx.fillRect(8, -17, 46, 4);
+          ctx.fillRect(8, -29, 4, 15); ctx.fillRect(49, -29, 4, 15);
+          ctx.fillRect(13, -13, 4, 14); ctx.fillRect(44, -13, 4, 14);
         } else if (style === "table") {
-          ctx.fillRect(7, -35, 60, 5);
-          ctx.fillRect(0, -19, 74, 4);
-          ctx.save();
-          ctx.translate(16, -30);
-          ctx.rotate(0.34);
-          ctx.fillRect(0, 0, 5, 32);
-          ctx.restore();
-          ctx.save();
-          ctx.translate(53, -28);
-          ctx.rotate(-0.34);
-          ctx.fillRect(0, 0, 5, 32);
-          ctx.restore();
+          ctx.fillRect(7, -35, 60, 5); ctx.fillRect(0, -19, 74, 4);
+          ctx.save(); ctx.translate(16, -30); ctx.rotate(0.34); ctx.fillRect(0, 0, 5, 32); ctx.restore();
+          ctx.save(); ctx.translate(53, -28); ctx.rotate(-0.34); ctx.fillRect(0, 0, 5, 32); ctx.restore();
         } else {
           ctx.lineWidth = 2.6;
           ctx.fillStyle = PAPER;
@@ -2257,8 +2221,7 @@
           ctx.strokeRect(0, -h, w, h);
           ctx.lineWidth = 1.6;
           ctx.beginPath();
-          ctx.moveTo(4, -4);
-          ctx.lineTo(w - 4, -h + 4);
+          ctx.moveTo(4, -4); ctx.lineTo(w - 4, -h + 4);
           ctx.stroke();
         }
         ctx.restore();
@@ -2268,7 +2231,7 @@
         for (const obj of game.placedObjects) {
           drawSinglePlacedObject(obj, false, false);
         }
-        if (game.editMode && game.hoverPoint && !game.usedPresetIds.has(game.activePresetId)) {
+        if (game.editMode && game.hoverPoint && game.droppedCount < getMaxDropsForMode()) {
           const ghost = buildPresetInstance(game.activePresetId, game.hoverPoint, false);
           if (ghost) {
             const collision = findObjectCollision(ghost);
@@ -2279,31 +2242,26 @@
 
       function drawObstacles() {
         for (const obstacle of game.obstacles) {
-          drawObstacleShapeByStyle(
-            obstacle.type,
-            obstacle.x,
-            obstacle.groundY,
-            obstacle.width,
-            obstacle.height,
-            0
-          );
+          const sx = worldToScreenX(obstacle.x);
+          if (sx + obstacle.width < -60 || sx > WIDTH + 60) { continue; }
+          drawObstacleShapeByStyle(obstacle.type, sx, obstacle.groundY, obstacle.width, obstacle.height, 0);
         }
       }
 
-      function drawPlayer() {
-        if (!player.onBoard) {
-          ctx.save();
-          ctx.translate(player.parkedBoardX, player.parkedBoardY);
-          if (game.rideType === "bmx") {
-            drawBmxGeometry(ctx, 0, 0, 0);
-          } else {
-            drawCompleteBoardGeometry(ctx);
-          }
-          ctx.restore();
+      function getCurrentPitchAngle() {
+        if (player.airborne) {
+          return player.airPitch + player.boardPitch;
         }
+        return player.wheelieAngle + player.boardPitch;
+      }
+
+      function drawPlayer() {
+        const sx = worldToScreenX(player.worldX);
+        const hardFloorAtPlayer = terrainHeightAt(player.worldX);
+        const clampedY = Math.min(player.y, hardFloorAtPlayer);
 
         ctx.save();
-        ctx.translate(player.x, player.y);
+        ctx.translate(sx, clampedY);
         if (game.gameOver) {
           ctx.translate(3, -2);
           ctx.rotate(player.crashAngle);
@@ -2311,274 +2269,49 @@
         const compression = player.landingCompression;
         ctx.scale(1 + compression * 0.02, 1 - compression * 0.04);
 
-        if (player.onBoard) {
-          ctx.rotate(player.surfaceAngle);
-          if (game.rideType === "bmx") {
-            drawBmxWithStandingRider(ctx);
-          } else {
-            const leanBal = getActiveLeanBalance();
-            const manualTilt = leanBal * 0.24;
-            ctx.save();
-            if (player.airborne && Math.abs(player.airLean) > 0.001) {
-              ctx.translate(0, -18 + player.boardY);
-              ctx.rotate(player.airLean);
-              ctx.translate(0, 18 - player.boardY);
-            }
-            drawRigidSkateboard(
-              ctx,
-              player.boardY,
-              player.boardPitch + manualTilt,
-              player.boardFlip,
-              player.boardSpin
-            );
-            drawRiderAttachedToBoard(ctx);
-            ctx.restore();
-          }
-        } else {
-          ctx.rotate(player.surfaceAngle * 0.45);
-          drawWalkingDino(ctx);
-        }
-        ctx.restore();
-      }
+        ctx.rotate(player.surfaceAngle);
+        ctx.scale(player.facing, 1);
 
-      function drawBmxWithStandingRider(target) {
-        const leanBal = getActiveLeanBalance();
-        const manualTilt = leanBal * 0.26;
-        const combinedPitch = player.boardPitch + manualTilt;
-
-        target.save();
-        target.translate(player.boardX, player.boardY);
-        if (player.airborne && Math.abs(player.airLean) > 0.001) {
-          target.translate(0, -18);
-          target.rotate(player.airLean);
-          target.translate(0, 18);
-        }
-        if (!player.airborne && leanBal < -0.05) {
-          target.translate(BMX.rearWheelX, BMX.wheelY);
-          target.rotate(combinedPitch);
-          target.translate(-BMX.rearWheelX, -BMX.wheelY);
-        } else if (!player.airborne && leanBal > 0.05) {
-          target.translate(BMX.frontWheelX, BMX.wheelY);
-          target.rotate(combinedPitch);
-          target.translate(-BMX.frontWheelX, -BMX.wheelY);
-        } else {
-          target.translate(0, BMX.wheelY);
-          target.rotate(combinedPitch);
-          target.translate(0, -BMX.wheelY);
+        if (player.airborne && player.currentTrick === "OLLIE" && player.jumpTime < 0.11) {
+          const popAlpha = 1 - player.jumpTime / 0.11;
+          ctx.save();
+          ctx.strokeStyle = INK;
+          ctx.globalAlpha = popAlpha * 0.65;
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.arc(BOARD.tailX + 2, 0, 9, -Math.PI * 0.85, -Math.PI * 0.15);
+          ctx.stroke();
+          ctx.restore();
         }
 
-        const wheelSpin = game.distance * 14;
-        drawBmxGeometry(target, wheelSpin, player.barSpinAngle, player.tailWhipAngle);
-        drawStandingBmxRider(target);
-        target.restore();
-      }
+        const pitch = getCurrentPitchAngle();
+        const leanNorm = clamp(pitch / MAX_WHEELIE_RAD, -1, 1);
 
-      function drawBmxGeometry(target, wheelSpin, barSpinAngle, tailWhipAngle) {
-        const whipScale = Math.cos(tailWhipAngle);
-        const frameScaleX = Math.sign(whipScale || 1) * Math.max(0.15, Math.abs(whipScale));
-        const barScale = Math.cos(barSpinAngle);
-        const barScaleX = Math.sign(barScale || 1) * Math.max(0.18, Math.abs(barScale));
-
-        target.save();
-        target.strokeStyle = INK;
-        target.fillStyle = INK;
-        target.lineCap = "round";
-        target.lineJoin = "round";
-
-        target.save();
-        target.translate(BMX.headTopX, BMX.headTopY);
-        target.scale(frameScaleX, 1);
-        target.translate(-BMX.headTopX, -BMX.headTopY);
-
-        drawBmxWheel(target, BMX.rearWheelX, BMX.wheelY, BMX.wheelRadius, wheelSpin);
-
-        target.lineWidth = 2.2;
-        target.beginPath();
-        target.moveTo(BMX.rearWheelX, BMX.wheelY);
-        target.lineTo(BMX.bbX, BMX.bbY);
-        target.moveTo(BMX.rearWheelX, BMX.wheelY);
-        target.lineTo(BMX.seatClusterX, BMX.seatClusterY);
-        target.moveTo(BMX.bbX, BMX.bbY);
-        target.lineTo(BMX.seatClusterX - 1.5, BMX.seatClusterY - 3);
-        target.moveTo(BMX.seatClusterX, BMX.seatClusterY);
-        target.lineTo(BMX.headTopX, BMX.headTopY);
-        target.moveTo(BMX.bbX, BMX.bbY);
-        target.lineTo(BMX.headBotX, BMX.headBotY);
-        target.stroke();
-
-        target.lineWidth = 2.7;
-        target.beginPath();
-        target.moveTo(BMX.seatClusterX - 6, BMX.seatClusterY - 3.5);
-        target.lineTo(BMX.seatClusterX + 2.5, BMX.seatClusterY - 2.5);
-        target.stroke();
-
-        target.lineWidth = 1.8;
-        target.beginPath();
-        target.moveTo(BMX.bbX, BMX.bbY);
-        target.lineTo(BMX.backPedalX, BMX.backPedalY);
-        target.moveTo(BMX.bbX, BMX.bbY);
-        target.lineTo(BMX.frontPedalX, BMX.frontPedalY);
-        target.stroke();
-
-        target.beginPath();
-        target.arc(BMX.bbX, BMX.bbY, 3.2, 0, Math.PI * 2);
-        target.stroke();
-
-        target.fillRect(BMX.backPedalX - 3.5, BMX.backPedalY - 1.2, 7, 2.4);
-        target.fillRect(BMX.frontPedalX - 3.5, BMX.frontPedalY - 1.2, 7, 2.4);
-        target.restore();
-
-        target.lineWidth = 2.5;
-        target.beginPath();
-        target.moveTo(BMX.headTopX, BMX.headTopY);
-        target.lineTo(BMX.headBotX, BMX.headBotY);
-        target.lineTo(BMX.frontWheelX, BMX.wheelY);
-        target.stroke();
-
-        drawBmxWheel(target, BMX.frontWheelX, BMX.wheelY, BMX.wheelRadius, wheelSpin);
-
-        target.save();
-        target.translate(BMX.headTopX, BMX.headTopY);
-        target.scale(barScaleX, 1);
-        target.translate(-BMX.headTopX, -BMX.headTopY);
-        target.lineWidth = 2.2;
-        target.beginPath();
-        target.moveTo(BMX.headTopX, BMX.headTopY);
-        target.lineTo(BMX.barTopX, BMX.barTopY);
-        target.lineTo(BMX.gripX, BMX.gripY);
-        target.moveTo(BMX.barTopX - 3, BMX.barTopY + 4);
-        target.lineTo(BMX.barTopX + 2.5, BMX.barTopY + 4);
-        target.stroke();
-        target.restore();
-
-        target.restore();
-      }
-
-      function drawBmxWheel(target, cx, cy, r, spinAngle) {
-        target.save();
-        target.translate(cx, cy);
-        target.strokeStyle = INK;
-        target.fillStyle = INK;
-        target.lineWidth = 2.3;
-        target.beginPath();
-        target.arc(0, 0, r, 0, Math.PI * 2);
-        target.stroke();
-        target.lineWidth = 1;
-        for (let s = 0; s < 3; s++) {
-          const a = spinAngle + (s * Math.PI) / 3;
-          target.beginPath();
-          target.moveTo(Math.cos(a) * -r, Math.sin(a) * -r);
-          target.lineTo(Math.cos(a) * r, Math.sin(a) * r);
-          target.stroke();
+        ctx.save();
+        if (player.airborne) {
+          ctx.translate(0, -18 + player.boardY);
+          ctx.rotate(pitch);
+          ctx.translate(0, 18 - player.boardY);
+        } else if (pitch < -0.02) {
+          ctx.translate(BOARD.rearWheelX, BOARD.wheelY);
+          ctx.rotate(pitch);
+          ctx.translate(-BOARD.rearWheelX, -BOARD.wheelY);
+        } else if (pitch > 0.02) {
+          ctx.translate(BOARD.frontWheelX, BOARD.wheelY);
+          ctx.rotate(pitch);
+          ctx.translate(-BOARD.frontWheelX, -BOARD.wheelY);
         }
-        target.beginPath();
-        target.arc(0, 0, 2, 0, Math.PI * 2);
-        target.fill();
-        target.restore();
-      }
 
-      function drawStandingBmxRider(target) {
-        const whipScale = Math.cos(player.tailWhipAngle);
-        const whipLift = Math.sin(Math.abs(player.tailWhipAngle)) * 4;
-        const frameScaleX = Math.sign(whipScale || 1) * Math.max(0.15, Math.abs(whipScale));
-        const pedalScale = Math.abs(whipScale) < 0.85 ? 0.45 : frameScaleX;
-
-        const backFootX = BMX.bbX + (BMX.backPedalX - BMX.bbX) * pedalScale;
-        const backFootY = BMX.backPedalY - 1.2 - whipLift;
-        const frontFootX = BMX.bbX + (BMX.frontPedalX - BMX.bbX) * pedalScale + player.canCanAmount * 15;
-        const frontFootY = BMX.frontPedalY - 1.2 - whipLift - player.canCanAmount * 8;
-
-        const leanBal = getActiveLeanBalance();
-        const leanShiftX = leanBal * 2.2;
-        const crouchDrop = player.crouch * 3.5 + player.legTuck * 3;
-        const hipX = BMX.bbX - 3.5 + leanShiftX;
-        const hipY = -24 + crouchDrop;
-        const shoulderX = BMX.bbX + 4.5 + leanShiftX * 1.15;
-        const shoulderY = -34 + crouchDrop;
-
-        target.save();
-        target.strokeStyle = INK;
-        target.fillStyle = PAPER;
-        target.lineWidth = 2.1;
-        target.lineCap = "round";
-        target.lineJoin = "round";
-
-        target.beginPath();
-        target.moveTo(hipX - 4, hipY - 2);
-        target.quadraticCurveTo(hipX - 16, hipY - 4, hipX - 21, hipY + 2);
-        target.quadraticCurveTo(hipX - 13, hipY + 1, hipX - 6, hipY + 4);
-        target.fill();
-        target.stroke();
-
-        target.beginPath();
-        target.ellipse(
-          (hipX + shoulderX) * 0.5,
-          (hipY + shoulderY) * 0.5,
-          7.2,
-          9.8,
-          0.38,
-          0,
-          Math.PI * 2
+        drawRigidSkateboard(
+          ctx,
+          player.boardY,
+          player.airborne ? player.boardPitch : 0,
+          player.boardFlip,
+          player.boardSpin
         );
-        target.fill();
-        target.stroke();
-
-        const backKneeX = (hipX + backFootX) * 0.5 + 3.5 + leanShiftX * 0.5;
-        const backKneeY = (hipY + backFootY) * 0.5 - 1 - player.legTuck * 2.5;
-        const frontKneeX = (hipX + frontFootX) * 0.5 + 4.5 + player.canCanAmount * 5 + leanShiftX * 0.5;
-        const frontKneeY = (hipY + frontFootY) * 0.5 - 1.5 - player.legTuck * 2.5 - player.canCanAmount * 5;
-
-        target.beginPath();
-        target.moveTo(hipX - 2, hipY + 2);
-        target.lineTo(backKneeX, backKneeY);
-        target.lineTo(backFootX, backFootY);
-        target.moveTo(hipX + 3, hipY + 2);
-        target.lineTo(frontKneeX, frontKneeY);
-        target.lineTo(frontFootX, frontFootY);
-        target.stroke();
-
-        const elbowX = (shoulderX + BMX.gripX) * 0.5 - 1.5;
-        const elbowY = (shoulderY + BMX.gripY) * 0.5 - 3.5;
-        target.beginPath();
-        target.moveTo(shoulderX + 3, shoulderY + 1);
-        target.lineTo(elbowX, elbowY);
-        target.lineTo(BMX.gripX, BMX.gripY);
-        target.stroke();
-
-        const headX = shoulderX + 6;
-        const headY = shoulderY - 9;
-        target.beginPath();
-        target.ellipse(headX, headY, 9, 7, 0.08, 0, Math.PI * 2);
-        target.fill();
-        target.stroke();
-
-        target.beginPath();
-        target.ellipse(headX + 7, headY + 2, 5, 3.5, 0.04, 0, Math.PI * 2);
-        target.fill();
-        target.stroke();
-
-        drawHelmet(target, headX - 1, headY - 3, 9);
-        target.fillStyle = INK;
-        target.beginPath();
-        target.arc(headX + 3, headY - 1, 1.1, 0, Math.PI * 2);
-        target.fill();
-        target.beginPath();
-        target.arc(headX + 10, headY + 1.5, 0.7, 0, Math.PI * 2);
-        target.fill();
-
-        target.restore();
-      }
-
-      function drawWalkingDino(target) {
-        const swing = Math.sin(player.walkCycle) * 6;
-        const backFootX = -swing;
-        const frontFootX = swing;
-        const backFootY = player.airborne ? -4 : 0;
-        const frontFootY = player.airborne ? -6 : 0;
-        target.save();
-        target.scale(player.facing, 1);
-        drawDino(target, player.legTuck, player.crouch, backFootX, frontFootX, backFootY, frontFootY, 0);
-        target.restore();
+        drawRiderAttachedToBoard(ctx, leanNorm);
+        ctx.restore();
+        ctx.restore();
       }
 
       function drawRigidSkateboard(target, yOffset, pitch, flip, spin) {
@@ -2603,17 +2336,9 @@
         target.lineWidth = 2.4;
         target.beginPath();
         target.moveTo(BOARD.tailX, BOARD.kickY);
-        target.bezierCurveTo(
-          BOARD.tailX + 3, BOARD.kickY + 1,
-          BOARD.tailKickX - 2, BOARD.deckY,
-          BOARD.tailKickX, BOARD.deckY
-        );
+        target.bezierCurveTo(BOARD.tailX + 3, BOARD.kickY + 1, BOARD.tailKickX - 2, BOARD.deckY, BOARD.tailKickX, BOARD.deckY);
         target.lineTo(BOARD.noseKickX, BOARD.deckY);
-        target.bezierCurveTo(
-          BOARD.noseKickX + 2, BOARD.deckY,
-          BOARD.noseX - 3, BOARD.kickY + 1,
-          BOARD.noseX, BOARD.kickY
-        );
+        target.bezierCurveTo(BOARD.noseKickX + 2, BOARD.deckY, BOARD.noseX - 3, BOARD.kickY + 1, BOARD.noseX, BOARD.kickY);
         target.stroke();
 
         target.lineWidth = 1.1;
@@ -2624,17 +2349,13 @@
 
         target.lineWidth = 1.7;
         target.beginPath();
-        target.moveTo(BOARD.rearTruckX, BOARD.truckTopY);
-        target.lineTo(BOARD.rearTruckX, BOARD.axleY);
-        target.moveTo(BOARD.frontTruckX, BOARD.truckTopY);
-        target.lineTo(BOARD.frontTruckX, BOARD.axleY);
+        target.moveTo(BOARD.rearTruckX, BOARD.truckTopY); target.lineTo(BOARD.rearTruckX, BOARD.axleY);
+        target.moveTo(BOARD.frontTruckX, BOARD.truckTopY); target.lineTo(BOARD.frontTruckX, BOARD.axleY);
         target.stroke();
 
         target.beginPath();
-        target.moveTo(BOARD.rearTruckX - 4, BOARD.axleY);
-        target.lineTo(BOARD.rearTruckX + 4, BOARD.axleY);
-        target.moveTo(BOARD.frontTruckX - 4, BOARD.axleY);
-        target.lineTo(BOARD.frontTruckX + 4, BOARD.axleY);
+        target.moveTo(BOARD.rearTruckX - 4, BOARD.axleY); target.lineTo(BOARD.rearTruckX + 4, BOARD.axleY);
+        target.moveTo(BOARD.frontTruckX - 4, BOARD.axleY); target.lineTo(BOARD.frontTruckX + 4, BOARD.axleY);
         target.stroke();
 
         target.beginPath();
@@ -2649,8 +2370,7 @@
         target.fill();
       }
 
-      function drawRiderAttachedToBoard(target) {
-        const legShiftFactor = getActiveLeanBalance();
+      function drawRiderAttachedToBoard(target, legShiftFactor = 0) {
         const backFootX = BOARD.backFootX + legShiftFactor * 1.4;
         const backFootY = BOARD.deckY - 1 + player.boardY + (legShiftFactor > 0 ? Math.abs(legShiftFactor) * 1.6 : 0);
         const frontFootX = BOARD.frontFootX + legShiftFactor * 1.4;
@@ -2660,14 +2380,9 @@
         target.save();
         target.translate(stanceCenterX, averageFootY + 6);
         drawDino(
-          target,
-          player.legTuck,
-          player.crouch,
-          backFootX - stanceCenterX,
-          frontFootX - stanceCenterX,
-          backFootY - averageFootY,
-          frontFootY - averageFootY,
-          legShiftFactor
+          target, player.legTuck, player.crouch,
+          backFootX - stanceCenterX, frontFootX - stanceCenterX,
+          backFootY - averageFootY, frontFootY - averageFootY, legShiftFactor
         );
         target.restore();
       }
@@ -2688,13 +2403,11 @@
         target.moveTo(-4 + leanX * 0.8, -27 + bodyDrop);
         target.quadraticCurveTo(-15 + leanX, -29 + bodyDrop, -20 + leanX, -23 + bodyDrop);
         target.quadraticCurveTo(-13 + leanX, -24 + bodyDrop, -7 + leanX * 0.8, -19 + bodyDrop);
-        target.fill();
-        target.stroke();
+        target.fill(); target.stroke();
 
         target.beginPath();
         target.ellipse(leanX * 0.7, -27 + bodyDrop, 8, 10, -0.08 + leanFactor * 0.08, 0, Math.PI * 2);
-        target.fill();
-        target.stroke();
+        target.fill(); target.stroke();
 
         const hipY = -20 + bodyDrop;
         const kneeLift = tuck * 3;
@@ -2714,13 +2427,11 @@
 
         target.beginPath();
         target.ellipse(7 + leanX, -41 + bodyDrop, 9, 7, 0.04 + leanFactor * 0.06, 0, Math.PI * 2);
-        target.fill();
-        target.stroke();
+        target.fill(); target.stroke();
 
         target.beginPath();
         target.ellipse(14 + leanX, -39 + bodyDrop, 5, 3.5, 0, 0, Math.PI * 2);
-        target.fill();
-        target.stroke();
+        target.fill(); target.stroke();
 
         drawHelmet(target, 6 + leanX, -44 + bodyDrop, 9);
         target.fillStyle = INK;
@@ -2784,14 +2495,11 @@
         }
       }
 
-      function getSpeedLabel() {
+      function getStatusLabel() {
         const diffLabel = (DIFFICULTY_PRESETS[game.difficulty] || DIFFICULTY_PRESETS.easy).label;
-        const rideTag = game.rideType === "bmx" ? "BMX" : "SKATE";
-        if (!player.onBoard) { return `${diffLabel} · ${rideTag} · OFF (STOPPED)`; }
-        const deg = Math.round((player.surfaceAngle * 180) / Math.PI);
-        const slopeTag = Math.abs(deg) >= 3 ? ` · SLOPE ${deg > 0 ? "+" : ""}${deg}°` : "";
-        const bankTag = game.bankedRamps > 0 ? ` · BANK x${game.bankedRamps}` : "";
-        return `${diffLabel} · ${rideTag} #${game.mapSeed}${slopeTag}${bankTag}`;
+        const deg = Math.round(getGraphAngleDeg(getCurrentPitchAngle()));
+        const goalPct = clamp(Math.round((player.worldX / Math.max(1, game.goalWorldX)) * 100), 0, 100);
+        return `${diffLabel} · GOAL ${goalPct}% · TIME ${formatTimeMMSS(game.elapsed)} · DEG ${deg}°`;
       }
 
       function drawHUD() {
@@ -2802,10 +2510,29 @@
         ctx.fillText(`SCORE ${Math.floor(game.score).toString().padStart(6, "0")}`, 17, 16);
         ctx.font = "bold 13px Courier New";
         ctx.fillText(`BEST ${Math.floor(game.highScore).toString().padStart(6, "0")}`, 18, 41);
+
+        if (game.difficulty === "hard") {
+          const barW = 140;
+          const barH = 10;
+          const bx = 18;
+          const by = 64;
+          ctx.strokeStyle = INK;
+          ctx.lineWidth = 2;
+          ctx.strokeRect(bx, by, barW, barH);
+          ctx.fillStyle = INK;
+          ctx.fillRect(bx + 2, by + 2, ((barW - 4) * clamp(player.fatigue, 0, 100)) / 100, barH - 4);
+          ctx.font = "bold 11px Courier New";
+          const fText = player.fatigueCooldown > 0
+            ? `FATIGUE COOLDOWN ${player.fatigueCooldown.toFixed(1)}s`
+            : `OLLIE FATIGUE ${Math.round(player.fatigue)}%`;
+          ctx.fillText(fText, bx, by + 14);
+        }
+
         ctx.textAlign = "right";
-        ctx.fillText(getSpeedLabel(), WIDTH - 24, 17);
+        ctx.font = "bold 13px Courier New";
+        ctx.fillText(getStatusLabel(), WIDTH - 24, 17);
         ctx.font = "bold 11px Courier New";
-        ctx.fillText(`DISTANCE ${Math.floor(game.distance)} M`, WIDTH - 24, 42);
+        ctx.fillText(`DISTANCE ${Math.floor(game.distance)} M · VX ${Math.round(player.vx)}`, WIDTH - 24, 42);
         if (player.comboItems.length > 0) {
           drawCombo();
         }
@@ -2824,16 +2551,19 @@
 
       function drawEditModeOverlay() {
         const info = findPresetById(game.activePresetId);
-        let label = "ALL PRESETS IN THIS CATEGORY USED — PICK ANOTHER OR CLEAR DROPPED";
-        if (info && !game.usedPresetIds.has(info.preset.id)) {
-          if (game.hoverPoint) {
+        const maxDrops = getMaxDropsForMode();
+        let label = `DROP LIMIT REACHED (${maxDrops}/${maxDrops}) — CLEAR DROPPED OR EXIT [E]`;
+        if (info && game.droppedCount < maxDrops) {
+          if (isPresetLockedOnHard(game.activePresetId)) {
+            label = `HARD MODE: ${info.preset.name.toUpperCase()} ALREADY USED — PICK ANOTHER OR CLEAR`;
+          } else if (game.hoverPoint) {
             const ghost = buildPresetInstance(game.activePresetId, game.hoverPoint, false);
             const collision = ghost ? findObjectCollision(ghost) : { hit: false, reason: "" };
             label = collision.hit
               ? `BLOCKED: ${collision.reason}`
-              : `CLICK TO DROP: ${info.preset.name.toUpperCase()} (AUTO-ELEVATION & SLOPE)`;
+              : `CLICK TO DROP: ${info.preset.name.toUpperCase()} (${game.droppedCount + 1}/${maxDrops})`;
           } else {
-            label = `CLICK TO DROP: ${info.preset.name.toUpperCase()} (1/MAP MAX)`;
+            label = `CLICK TO DROP: ${info.preset.name.toUpperCase()} (${game.droppedCount}/${maxDrops})`;
           }
         }
         ctx.save();
@@ -2856,7 +2586,7 @@
         ctx.font = "bold 50px Courier New";
         ctx.fillText("PAUSED", WIDTH / 2, HEIGHT / 3 - 15);
         ctx.font = "bold 22px Courier New";
-        ctx.fillText("PRESS P TO CONTINUE", WIDTH / 2, HEIGHT / 2 + 10);
+        ctx.fillText("PRESS P OR MENU TO CONTINUE", WIDTH / 2, HEIGHT / 2 + 10);
       }
 
       function drawPreview() {
@@ -2871,18 +2601,12 @@
           pctx.fillStyle = PAPER;
           pctx.fillRect(0, 0, preview.width, preview.height);
           pctx.save();
-          if (game.rideType === "bmx") {
-            pctx.translate(105, 76);
-            drawBmxGeometry(pctx, 0, 0, 0);
-            drawStandingBmxRider(pctx);
-          } else {
-            pctx.translate(105, 72);
-            drawCompleteBoardGeometry(pctx);
-            pctx.save();
-            pctx.translate(0, -1);
-            drawDino(pctx, 0, 0, BOARD.backFootX, BOARD.frontFootX, 0, 0, 0);
-            pctx.restore();
-          }
+          pctx.translate(105, 72);
+          drawCompleteBoardGeometry(pctx);
+          pctx.save();
+          pctx.translate(0, -1);
+          drawDino(pctx, 0, 0, BOARD.backFootX, BOARD.frontFootX, 0, 0, 0);
+          pctx.restore();
           pctx.restore();
         } catch (err) {
           console.error("TinyDino preview guard caught error:", err);
@@ -2897,9 +2621,10 @@
         game.lastTime = now;
 
         try {
-          if (!game.editMode && !game.paused && !game.gameOver && game.running) {
+          pollGamepad();
+          if (!game.editMode && !game.paused && !game.gameOver && !game.completed && game.running) {
             update(dt);
-          } else if (game.gameOver) {
+          } else if (game.gameOver || game.completed) {
             updateParticles(dt);
             updatePopups(dt);
           }
@@ -2912,7 +2637,7 @@
           draw();
         }
 
-        if (game.running || game.gameOver) {
+        if (game.running || game.gameOver || game.completed) {
           game.rafId = requestAnimationFrame(gameLoop);
         }
       }
@@ -2930,7 +2655,7 @@
       function onKeyDown(event) {
         const controlledKeys = [
           "Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight",
-          "KeyA", "KeyB", "KeyD", "KeyE", "KeyF", "KeyP", "KeyR",
+          "KeyW", "KeyS", "KeyE", "KeyP", "KeyR",
           "Digit1", "Digit2", "Digit3"
         ];
         if (controlledKeys.includes(event.code)) {
@@ -2938,19 +2663,15 @@
         }
         game.keysDown.add(event.code);
 
-        if (event.code === "KeyB" && !event.repeat) {
-          toggleRideType();
-          return;
-        }
-        if (event.code === "Space" && !game.running && !game.gameOver && overlay.hidden) {
+        if (event.code === "Space" && !game.running && !game.gameOver && !game.completed && overlay.hidden) {
           startNewMap(game.difficulty);
           return;
         }
-        if (event.code === "KeyR" && game.gameOver) {
+        if (event.code === "KeyR" && (game.gameOver || game.completed)) {
           startNewMap(game.difficulty);
           return;
         }
-        if (event.code === "KeyE" && game.running && !game.gameOver && !event.repeat) {
+        if (event.code === "KeyE" && game.running && !game.gameOver && !game.completed && !event.repeat) {
           setEditMode(!game.editMode);
           return;
         }
@@ -2960,16 +2681,13 @@
           if (event.code === "Digit3") { setActiveCategory("obstacle"); }
           return;
         }
-        if (event.code === "KeyP" && game.running && !game.gameOver && !event.repeat) {
+        if (event.code === "KeyP" && game.running && !game.gameOver && !game.completed && !event.repeat) {
           game.paused = !game.paused;
           game.lastTime = performance.now();
+          syncTouchControlsVisibility();
           return;
         }
-        if (!game.running || game.paused || game.gameOver) {
-          return;
-        }
-        if (event.code === "KeyF" && !event.repeat) {
-          toggleBoardMount();
+        if (!game.running || game.paused || game.gameOver || game.completed) {
           return;
         }
         if (event.code === "Space" && !event.repeat) {
@@ -2977,8 +2695,7 @@
           beginJumpOrOllie();
           return;
         }
-        const activeTrickSet = game.rideType === "bmx" ? bmxTricks : skateTricks;
-        if (activeTrickSet[event.code] && !event.repeat) {
+        if (skateTricks[event.code] && !event.repeat && game.spaceHeld) {
           performTrick(event.code);
         }
       }
@@ -2990,9 +2707,73 @@
         }
       }
 
-      rideSwapTopBtn.addEventListener("click", () => toggleRideType());
-      menuRideSkateBtn.addEventListener("click", () => setRideType("skate"));
-      menuRideBmxBtn.addEventListener("click", () => setRideType("bmx"));
+      function bindHoldButton(btn, onPress, onRelease) {
+        if (!btn) { return; }
+        const down = e => {
+          e.preventDefault();
+          e.stopPropagation();
+          btn.classList.add("pressed");
+          onPress();
+        };
+        const up = e => {
+          e.preventDefault();
+          e.stopPropagation();
+          btn.classList.remove("pressed");
+          onRelease();
+        };
+        btn.addEventListener("pointerdown", down, { passive: false });
+        btn.addEventListener("pointerup", up, { passive: false });
+        btn.addEventListener("pointercancel", up, { passive: false });
+        btn.addEventListener("pointerleave", up, { passive: false });
+      }
+
+      bindHoldButton(
+        touchFwdBtn,
+        () => { game.touchState.fwd = true; },
+        () => { game.touchState.fwd = false; }
+      );
+      bindHoldButton(
+        touchRevBtn,
+        () => { game.touchState.rev = true; },
+        () => { game.touchState.rev = false; }
+      );
+      bindHoldButton(
+        touchLeanLeftBtn,
+        () => { game.touchState.leanLeft = true; },
+        () => { game.touchState.leanLeft = false; }
+      );
+      bindHoldButton(
+        touchLeanRightBtn,
+        () => { game.touchState.leanRight = true; },
+        () => { game.touchState.leanRight = false; }
+      );
+      bindHoldButton(
+        touchOllieBtn,
+        () => {
+          game.touchState.ollieHeld = true;
+          game.spaceHeld = true;
+          beginJumpOrOllie();
+        },
+        () => {
+          game.touchState.ollieHeld = false;
+          game.spaceHeld = false;
+        }
+      );
+
+      touchTrickMenuBtn.addEventListener("click", e => {
+        e.preventDefault();
+        e.stopPropagation();
+        const isOpen = touchTricksRow.classList.toggle("open");
+        touchTrickMenuBtn.classList.toggle("active", isOpen);
+      });
+
+      touchTrickBtns.forEach(btn => {
+        btn.addEventListener("pointerdown", e => {
+          e.preventDefault();
+          e.stopPropagation();
+          performTrick(btn.dataset.trick);
+        }, { passive: false });
+      });
 
       openNewMapBtn.addEventListener("click", () => {
         menuStepMain.hidden = true;
@@ -3002,12 +2783,20 @@
 
       newMapTopBtn.addEventListener("click", () => {
         game.paused = true;
-        overlayTitle.textContent = "New Procedural Map";
-        overlayText.textContent = "Pick Skate or BMX and select a difficulty.";
+        syncTouchControlsVisibility();
+        overlayTitle.textContent = "Select Course Difficulty";
+        overlayText.textContent = "Easy (~5m · 2x drops), Medium (~10m · ramps & stairs), or Hard (~30m · 1x each drop).";
         menuStepMain.hidden = true;
         menuStepDifficulty.hidden = false;
         overlay.hidden = false;
         drawPreview();
+      });
+
+      pauseTopBtn.addEventListener("click", () => {
+        if (!game.running || game.gameOver || game.completed || game.editMode) { return; }
+        game.paused = !game.paused;
+        game.lastTime = performance.now();
+        syncTouchControlsVisibility();
       });
 
       diffButtons.forEach(btn => {
@@ -3017,7 +2806,7 @@
       });
 
       editToggleTopBtn.addEventListener("click", () => {
-        if (game.running && !game.gameOver) {
+        if (game.running && !game.gameOver && !game.completed) {
           setEditMode(!game.editMode);
         }
       });
@@ -3028,8 +2817,7 @@
 
       clearCustomBtn.addEventListener("click", () => {
         game.placedObjects = game.placedObjects.filter(o => o.procedural);
-        game.usedPresetIds.clear();
-        selectFirstAvailablePreset(game.activeCategory);
+        game.droppedCount = 0;
         renderEditorPresets();
       });
 
@@ -3042,12 +2830,16 @@
 
       canvas.addEventListener("pointerdown", event => {
         event.preventDefault();
-        if (!game.running || game.gameOver) { return; }
+        if (!game.running || game.gameOver || game.completed) { return; }
         if (game.editMode) {
           const pt = canvasCoordsFromEvent(event);
-          if (game.usedPresetIds.has(game.activePresetId)) {
-            selectFirstAvailablePreset(game.activeCategory);
-            renderEditorPresets();
+          const maxDrops = getMaxDropsForMode();
+          if (game.droppedCount >= maxDrops) {
+            addPopup(`DROP LIMIT (${maxDrops}) REACHED`, pt.x, pt.y - 24);
+            return;
+          }
+          if (isPresetLockedOnHard(game.activePresetId)) {
+            addPopup("HARD MODE: 1 PER OBJECT (CLEAR TO REUSE)", pt.x, pt.y - 24);
             return;
           }
           const newObj = buildPresetInstance(game.activePresetId, pt, false);
@@ -3058,25 +2850,30 @@
             return;
           }
           game.placedObjects.push(newObj);
-          game.usedPresetIds.add(game.activePresetId);
-          selectFirstAvailablePreset(game.activeCategory);
+          game.droppedCount += 1;
           renderEditorPresets();
           return;
         }
-        if (!game.paused) {
+        if (!game.paused && event.pointerType === "mouse") {
           beginJumpOrOllie();
         }
       }, { passive: false });
 
+      window.addEventListener("resize", syncTouchControlsVisibility);
       window.addEventListener("keydown", onKeyDown, { passive: false });
       window.addEventListener("keyup", onKeyUp, { passive: false });
       window.addEventListener("blur", () => {
         game.spaceHeld = false;
+        game.touchState.fwd = false;
+        game.touchState.rev = false;
+        game.touchState.leanLeft = false;
+        game.touchState.leanRight = false;
+        game.touchState.ollieHeld = false;
         game.keysDown.clear();
       });
 
       renderEditorPresets();
-      syncRideButtonsUI();
+      drawPreview();
       draw();
     })();
   </script>
