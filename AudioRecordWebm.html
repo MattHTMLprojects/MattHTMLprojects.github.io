@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Matt's WebM Record and Export</title>
+  <title>Matt's 24kHz Mono WebM Record & Export</title>
   <style>
     :root {
       --bg: #0b0f17;
@@ -136,7 +136,6 @@
     }
 
     label { display: flex; flex-direction: column; gap: 4px; font-size: 0.82rem; color: var(--muted); }
-
     .trim-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 
     .status {
@@ -150,14 +149,14 @@
 <body>
   <main class="card">
     <div class="header">
-      <h1>Matt's Audio-Only WebM Record</h1>
+      <h1>Matt's Mono Opus WebM Recorder</h1>
       <div id="pill" class="pill"><span class="dot"></span><span id="stateLabel">Idle</span></div>
     </div>
 
     <div class="wave-box">
       <div class="timer-row">
         <div id="timer" class="timer">00:00</div>
-        <div id="sizeMeta" class="meta">0.00 MB · Opus/WebM</div>
+        <div id="sizeMeta" class="meta">0.00 MB · 24kHz Mono · 32kbps</div>
       </div>
       <canvas id="wave" width="1080" height="240"></canvas>
     </div>
@@ -169,7 +168,7 @@
     </div>
 
     <section id="trimPanel" class="trim-panel">
-      <div class="meta" id="trimRangeLabel">Trim window: 00:00 – 00:00</div>
+      <div class="meta" id="trimRangeLabel">Trim window: 00:00.0 – 00:00.0</div>
       <div class="sliders">
         <label>Start (sec) <input id="startTrim" type="range" min="0" max="100" step="0.1" value="0" /></label>
         <label>End (sec) <input id="endTrim" type="range" min="0" max="100" step="0.1" value="100" /></label>
@@ -181,27 +180,48 @@
       </div>
     </section>
 
-    <p id="status" class="status">Ready. Record on ChromeOS Flex or desktop, then trim and save as .webm.</p>
+    <p id="status" class="status">Ready. Captures 24 kHz mono at 32 kbps Opus (~240 KB/min) with instant .webm trimming.</p>
   </main>
 
   <script>
+    const TARGET_SAMPLE_RATE = 24000;
+    const TARGET_BITRATE = 32000;
+    const TIMESLICE_MS = 100;
+
     const $ = id => document.getElementById(id);
     const canvas = $('wave');
     const ctx2d = canvas.getContext('2d');
 
-    let recorder, chunks = [], activeStreams = [];
-    let meterCtx, meterRaf, timerInterval, startedAt = 0, totalBytes = 0;
-    let livePeaks = [], fullBlob = null, decodedBuffer = null;
-    let previewCtx = null, previewSource = null, exporting = false;
-
-    function pickWebmMimeType() {
-      const c = ['audio/webm;codecs=opus', 'audio/webm'];
-      return c.find(t => MediaRecorder.isTypeSupported(t)) || '';
+    // Single shared 24kHz AudioContext for downmixing, resampling, decoding, and previewing
+    let sharedAudioCtx = null;
+    function getAudioContext() {
+      if (!sharedAudioCtx) {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        sharedAudioCtx = new AudioCtx({ sampleRate: TARGET_SAMPLE_RATE });
+      }
+      if (sharedAudioCtx.state === 'suspended') {
+        sharedAudioCtx.resume();
+      }
+      return sharedAudioCtx;
     }
 
-    function fmt(sec) {
-      const s = Math.max(0, Math.floor(sec));
-      return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+    let recorder, timedChunks = [], activeStreams = [], activeNodes = [];
+    let meterRaf, timerInterval, startedAt = 0, totalBytes = 0;
+    let livePeaks = [], cachedWavePeaks = [], fullBlob = null, decodedBuffer = null;
+    let previewSource = null, previewRaf = null;
+
+    function pickWebmMimeType() {
+      const candidates = ['audio/webm;codecs=opus', 'audio/webm'];
+      return candidates.find(t => MediaRecorder.isTypeSupported(t)) || '';
+    }
+
+    function fmt(sec, tenths = false) {
+      const s = Math.max(0, sec);
+      const mins = String(Math.floor(s / 60)).padStart(2, '0');
+      const secs = String(Math.floor(s % 60)).padStart(2, '0');
+      if (!tenths) return `${mins}:${secs}`;
+      const t = Math.floor((s % 1) * 10);
+      return `${mins}:${secs}.${t}`;
     }
 
     function setPill(active, label) {
@@ -217,15 +237,28 @@
       $('endTrim').disabled = disabled;
     }
 
+    function cleanupAudioGraph() {
+      if (meterRaf) {
+        cancelAnimationFrame(meterRaf);
+        meterRaf = null;
+      }
+      activeNodes.forEach(node => {
+        try { node.disconnect(); } catch {}
+      });
+      activeNodes = [];
+    }
+
     function stopPreview() {
+      if (previewRaf) {
+        cancelAnimationFrame(previewRaf);
+        previewRaf = null;
+      }
       if (previewSource) {
-        try { previewSource.stop(); } catch {}
+        try { previewSource.stop(); previewSource.disconnect(); } catch {}
         previewSource = null;
       }
-      if (previewCtx) {
-        previewCtx.close().catch(() => {});
-        previewCtx = null;
-      }
+      $('previewTrim').textContent = 'Preview Trim';
+      if (decodedBuffer) updateTrimUi();
     }
 
     function drawLiveWave() {
@@ -236,226 +269,242 @@
 
       const visible = livePeaks.slice(-Math.floor(w / 3));
       ctx2d.fillStyle = '#38bdf8';
-      visible.forEach((p, i) => {
-        const barH = Math.max(3, p * h * 0.9);
+      for (let i = 0; i < visible.length; i++) {
+        const barH = Math.max(3, visible[i] * h * 0.9);
         ctx2d.fillRect(i * 3, mid - barH / 2, 2, barH);
-      });
+      }
     }
 
-    function drawTrimWave(buffer, startSec, endSec) {
-      const w = canvas.width, h = canvas.height, mid = h / 2;
+    function buildCachedPeaks(buffer) {
+      const w = canvas.width;
       const ch0 = buffer.getChannelData(0);
       const step = Math.max(1, Math.floor(ch0.length / w));
+      const stride = Math.max(1, Math.floor(step / 64));
+      const peaks = new Float32Array(w);
 
-      ctx2d.clearRect(0, 0, w, h);
-      ctx2d.fillStyle = '#22c55e';
       for (let x = 0; x < w; x++) {
         let max = 0;
         const base = x * step;
-        for (let j = 0; j < step; j += 8) {
+        for (let j = 0; j < step; j += stride) {
           const v = Math.abs(ch0[base + j] || 0);
           if (v > max) max = v;
         }
-        const barH = Math.max(2, max * h * 0.92);
+        peaks[x] = max;
+      }
+      return peaks;
+    }
+
+    function drawTrimWave(buffer, startSec, endSec, playheadSec = null) {
+      const w = canvas.width, h = canvas.height, mid = h / 2;
+      ctx2d.clearRect(0, 0, w, h);
+
+      ctx2d.fillStyle = '#22c55e';
+      for (let x = 0; x < w; x++) {
+        const barH = Math.max(2, cachedWavePeaks[x] * h * 0.92);
         ctx2d.fillRect(x, mid - barH / 2, 1.5, barH);
       }
 
       const dur = buffer.duration || 1;
       const sx = (startSec / dur) * w;
       const ex = (endSec / dur) * w;
+
       ctx2d.fillStyle = 'rgba(11, 15, 23, 0.72)';
       ctx2d.fillRect(0, 0, sx, h);
       ctx2d.fillRect(ex, 0, w - ex, h);
+
       ctx2d.strokeStyle = '#f8fafc';
       ctx2d.lineWidth = 3;
       ctx2d.beginPath();
       ctx2d.moveTo(sx, 0); ctx2d.lineTo(sx, h);
       ctx2d.moveTo(ex, 0); ctx2d.lineTo(ex, h);
       ctx2d.stroke();
+
+      if (playheadSec !== null) {
+        const px = (playheadSec / dur) * w;
+        ctx2d.strokeStyle = '#38bdf8';
+        ctx2d.lineWidth = 2;
+        ctx2d.beginPath();
+        ctx2d.moveTo(px, 0); ctx2d.lineTo(px, h);
+        ctx2d.stroke();
+      }
     }
 
-    function startMeter(stream) {
-      const AudioCtx = window.AudioContext || window.webkitAudioContext;
-      if (!AudioCtx) return;
-      meterCtx = new AudioCtx();
-      const src = meterCtx.createMediaStreamSource(stream);
-      const analyser = meterCtx.createAnalyser();
-      analyser.fftSize = 256;
-      src.connect(analyser);
-      const data = new Uint8Array(analyser.frequencyBinCount);
-
-      const tick = () => {
-        analyser.getByteTimeDomainData(data);
-        let peak = 0;
-        for (let i = 0; i < data.length; i++) {
-          const v = Math.abs(data[i] - 128) / 128;
-          if (v > peak) peak = v;
-        }
-        livePeaks.push(Math.min(1, peak * 1.8));
-        drawLiveWave();
-        meterRaf = requestAnimationFrame(tick);
-      };
-      tick();
-    }
-
-    async function stopMeter() {
-      if (meterRaf) cancelAnimationFrame(meterRaf);
-      meterRaf = null;
-      if (meterCtx) { await meterCtx.close().catch(() => {}); meterCtx = null; }
-    }
-
-    function updateTrimUi() {
+    function updateTrimUi(changedSlider = null) {
       if (!decodedBuffer) return;
       const dur = decodedBuffer.duration;
       let s = parseFloat($('startTrim').value);
       let e = parseFloat($('endTrim').value);
-      if (s >= e - 0.2) { e = Math.min(dur, s + 0.2); $('endTrim').value = e; }
-      $('trimRangeLabel').textContent = `Trim window: ${fmt(s)} – ${fmt(e)} (of ${fmt(dur)})`;
+
+      if (changedSlider === 'start' && s >= e - 0.2) {
+        e = Math.min(dur, s + 0.2);
+        $('endTrim').value = e;
+      } else if (changedSlider === 'end' && e <= s + 0.2) {
+        s = Math.max(0, e - 0.2);
+        $('startTrim').value = s;
+      }
+
+      $('trimRangeLabel').textContent = `Trim window: ${fmt(s, true)} – ${fmt(e, true)} (of ${fmt(dur, true)})`;
       drawTrimWave(decodedBuffer, s, e);
     }
 
     function downloadBlob(blob, filename) {
       const url = URL.createObjectURL(blob);
       const a = Object.assign(document.createElement('a'), { href: url, download: filename });
+      document.body.appendChild(a);
       a.click();
-      URL.revokeObjectURL(url);
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
     }
 
-    function sliceAudioBuffer(buffer, startSec, endSec) {
-      const sr = buffer.sampleRate;
-      const sIdx = Math.max(0, Math.floor(startSec * sr));
-      const eIdx = Math.min(buffer.length, Math.floor(endSec * sr));
-      const len = Math.max(1, eIdx - sIdx);
-      const sliceCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: sr });
-      const out = sliceCtx.createBuffer(buffer.numberOfChannels, len, sr);
-      for (let c = 0; c < buffer.numberOfChannels; c++) {
-        out.getChannelData(c).set(buffer.getChannelData(c).subarray(sIdx, eIdx));
-      }
-      sliceCtx.close().catch(() => {});
-      return out;
-    }
+    // Instant zero-dependency WebM cluster slicing
+    function exportInstantTrimmedWebm(chunksWithTime, startSec, endSec, mimeType) {
+      if (!chunksWithTime.length) return null;
 
-    async function exportTrimmedWebm(buffer, startSec, endSec) {
-      const mimeType = pickWebmMimeType();
-      if (!mimeType) {
-        throw new Error('This browser does not support audio/webm MediaRecorder export.');
+      // Chunk 0 holds the WebM EBML header & Track initialization info
+      const selectedBlobs = [chunksWithTime[0].blob];
+      const sliceDurationSec = TIMESLICE_MS / 1000;
+
+      for (let i = 1; i < chunksWithTime.length; i++) {
+        const chunkEnd = chunksWithTime[i].timeSec;
+        const chunkStart = Math.max(0, chunkEnd - sliceDurationSec);
+        if (chunkEnd >= startSec && chunkStart <= endSec + 0.05) {
+          selectedBlobs.push(chunksWithTime[i].blob);
+        }
       }
 
-      const trimmedBuffer = sliceAudioBuffer(buffer, startSec, endSec);
-      const ctx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: trimmedBuffer.sampleRate });
-      const dest = ctx.createMediaStreamDestination();
-      const src = ctx.createBufferSource();
-      src.buffer = trimmedBuffer;
-      src.connect(dest);
-
-      const outChunks = [];
-      const outRecorder = new MediaRecorder(dest.stream, { mimeType });
-
-      return new Promise((resolve, reject) => {
-        outRecorder.ondataavailable = e => {
-          if (e.data && e.data.size > 0) outChunks.push(e.data);
-        };
-        outRecorder.onerror = () => reject(new Error('Failed while re-encoding trimmed .webm.'));
-        outRecorder.onstop = async () => {
-          await ctx.close().catch(() => {});
-          resolve(new Blob(outChunks, { type: outRecorder.mimeType || mimeType }));
-        };
-
-        const durationMs = Math.ceil(trimmedBuffer.duration * 1000) + 150;
-        outRecorder.start(500);
-        src.start(0);
-
-        const exportStart = Date.now();
-        const progressTimer = setInterval(() => {
-          const elapsed = Math.min(trimmedBuffer.duration, (Date.now() - exportStart) / 1000);
-          $('status').textContent = `Re-encoding trimmed .webm in real time... ${fmt(elapsed)} / ${fmt(trimmedBuffer.duration)}`;
-        }, 500);
-
-        src.onended = () => {
-          setTimeout(() => {
-            clearInterval(progressTimer);
-            if (outRecorder.state !== 'inactive') outRecorder.stop();
-          }, 120);
-        };
-      });
+      return new Blob(selectedBlobs, { type: mimeType || 'audio/webm;codecs=opus' });
     }
 
     async function beginRecording(mode) {
-      if (exporting) return;
       stopPreview();
+      cleanupAudioGraph();
+      const ctx = getAudioContext();
+
       $('trimPanel').classList.remove('active');
-      chunks = []; activeStreams = []; livePeaks = []; totalBytes = 0; fullBlob = null; decodedBuffer = null;
+      timedChunks = []; activeStreams = []; livePeaks = []; cachedWavePeaks = [];
+      totalBytes = 0; fullBlob = null; decodedBuffer = null;
       $('timer').textContent = '00:00';
-      $('sizeMeta').textContent = '0.00 MB · Opus/WebM';
+      $('sizeMeta').textContent = '0.00 MB · 24kHz Mono · 32kbps';
 
       try {
-        let audioStream;
+        let rawAudioStream;
+        const audioConstraints = {
+          echoCancellation: false,
+          noiseSuppression: false,
+          autoGainControl: false
+        };
+
         if (mode === 'device') {
-          if (!navigator.mediaDevices?.getDisplayMedia) throw new Error('Device capture unsupported here; use Mic Fallback.');
-          const ds = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true });
+          if (!navigator.mediaDevices?.getDisplayMedia) {
+            throw new Error('Device capture unsupported here; use Mic Fallback.');
+          }
+          const ds = await navigator.mediaDevices.getDisplayMedia({
+            video: true,
+            audio: audioConstraints
+          });
           activeStreams.push(ds);
           const audioTracks = ds.getAudioTracks();
-          if (!audioTracks.length) throw new Error('No audio track shared.');
-          ds.getVideoTracks().forEach(t => t.stop());
-          audioStream = new MediaStream(audioTracks);
+          if (!audioTracks.length) throw new Error('No audio track shared. Check "Share tab/system audio".');
+          // Keep video track alive until recording stops so ChromeOS doesn't mute tab audio
+          rawAudioStream = new MediaStream(audioTracks);
         } else {
-          const ms = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+          const ms = await navigator.mediaDevices.getUserMedia({
+            audio: audioConstraints,
+            video: false
+          });
           activeStreams.push(ms);
-          audioStream = ms;
+          rawAudioStream = ms;
         }
 
+        const source = ctx.createMediaStreamSource(rawAudioStream);
+        const monoDest = ctx.createMediaStreamDestination();
+        monoDest.channelCount = 1;
+        monoDest.channelCountMode = 'explicit';
+        monoDest.channelInterpretation = 'speakers';
+
+        const analyser = ctx.createAnalyser();
+        analyser.fftSize = 256;
+
+        source.connect(monoDest);
+        source.connect(analyser);
+        activeNodes.push(source, monoDest, analyser);
+
+        const meterData = new Uint8Array(analyser.frequencyBinCount);
+        const tickMeter = () => {
+          analyser.getByteTimeDomainData(meterData);
+          let peak = 0;
+          for (let i = 0; i < meterData.length; i++) {
+            const v = Math.abs(meterData[i] - 128) / 128;
+            if (v > peak) peak = v;
+          }
+          livePeaks.push(Math.min(1, peak * 1.8));
+          drawLiveWave();
+          meterRaf = requestAnimationFrame(tickMeter);
+        };
+        tickMeter();
+
         const mimeType = pickWebmMimeType() || (MediaRecorder.isTypeSupported('audio/mp4') ? 'audio/mp4' : '');
-        recorder = mimeType ? new MediaRecorder(audioStream, { mimeType }) : new MediaRecorder(audioStream);
+        const recOptions = { audioBitsPerSecond: TARGET_BITRATE };
+        if (mimeType) recOptions.mimeType = mimeType;
+
+        recorder = new MediaRecorder(monoDest.stream, recOptions);
 
         recorder.ondataavailable = e => {
           if (e.data && e.data.size > 0) {
-            chunks.push(e.data);
+            const elapsedSec = (performance.now() - startedAt) / 1000;
+            timedChunks.push({ timeSec: elapsedSec, blob: e.data });
             totalBytes += e.data.size;
-            $('sizeMeta').textContent = `${(totalBytes / 1048576).toFixed(2)} MB · ${recorder.mimeType || 'webm'}`;
+            $('sizeMeta').textContent = `${(totalBytes / 1048576).toFixed(2)} MB · ${ctx.sampleRate / 1000}kHz Mono · 32kbps`;
           }
         };
 
         recorder.onstop = async () => {
           clearInterval(timerInterval);
-          await stopMeter();
+          cleanupAudioGraph();
           activeStreams.forEach(s => s.getTracks().forEach(t => t.stop()));
 
-          const type = recorder.mimeType || 'audio/webm';
-          fullBlob = new Blob(chunks, { type });
+          const type = recorder.mimeType || 'audio/webm;codecs=opus';
+          fullBlob = new Blob(timedChunks.map(c => c.blob), { type });
           $('startDevice').disabled = false;
           $('startMic').disabled = false;
           $('stop').disabled = true;
           setPill(false, 'Review');
 
           try {
-            const decodeCtx = new (window.AudioContext || window.webkitAudioContext)();
-            decodedBuffer = await decodeCtx.decodeAudioData(await fullBlob.arrayBuffer());
-            await decodeCtx.close();
+            decodedBuffer = await ctx.decodeAudioData(await fullBlob.arrayBuffer());
+            cachedWavePeaks = buildCachedPeaks(decodedBuffer);
+
             const dur = decodedBuffer.duration;
             $('startTrim').min = 0; $('startTrim').max = dur; $('startTrim').value = 0;
             $('endTrim').min = 0; $('endTrim').max = dur; $('endTrim').value = dur;
             setTrimButtonsDisabled(false);
             $('trimPanel').classList.add('active');
             updateTrimUi();
-            $('status').textContent = 'Ready. Trimmed .webm exports in real time (second Opus encode).';
+            $('status').textContent = `Ready (${decodedBuffer.numberOfChannels}ch · ${decodedBuffer.sampleRate}Hz). Trimming exports instantly.`;
           } catch {
             $('status').textContent = 'Waveform decode failed on this capture; saving full .webm.';
             downloadBlob(fullBlob, `capture-${Date.now()}.webm`);
           }
         };
 
-        recorder.start(1000);
-        startedAt = Date.now();
-        timerInterval = setInterval(() => { $('timer').textContent = fmt((Date.now() - startedAt) / 1000); }, 250);
-        startMeter(audioStream);
-        $('startDevice').disabled = true; $('startMic').disabled = true; $('stop').disabled = false;
+        startedAt = performance.now();
+        recorder.start(TIMESLICE_MS);
+        timerInterval = setInterval(() => {
+          $('timer').textContent = fmt((performance.now() - startedAt) / 1000);
+        }, 200);
+
+        $('startDevice').disabled = true;
+        $('startMic').disabled = true;
+        $('stop').disabled = false;
         setPill(true, mode === 'device' ? 'Device Rec' : 'Mic Rec');
-        $('status').textContent = 'Recording audio-only...';
+        $('status').textContent = 'Recording 24 kHz mono Opus at 32 kbps...';
       } catch (err) {
         clearInterval(timerInterval);
-        await stopMeter();
+        cleanupAudioGraph();
         activeStreams.forEach(s => s.getTracks().forEach(t => t.stop()));
-        $('startDevice').disabled = false; $('startMic').disabled = false; $('stop').disabled = true;
+        $('startDevice').disabled = false;
+        $('startMic').disabled = false;
+        $('stop').disabled = true;
         setPill(false, 'Error');
         $('status').textContent = `Error: ${err.message}`;
       }
@@ -463,55 +512,68 @@
 
     $('startDevice').onclick = () => beginRecording('device');
     $('startMic').onclick = () => beginRecording('mic');
-    $('stop').onclick = () => { $('stop').disabled = true; setPill(false, 'Decoding'); recorder.stop(); };
-    $('startTrim').oninput = updateTrimUi;
-    $('endTrim').oninput = updateTrimUi;
+    $('stop').onclick = () => {
+      $('stop').disabled = true;
+      setPill(false, 'Decoding');
+      recorder.stop();
+    };
+
+    $('startTrim').oninput = () => updateTrimUi('start');
+    $('endTrim').oninput = () => updateTrimUi('end');
 
     $('previewTrim').onclick = () => {
-      if (!decodedBuffer || exporting) return;
-      stopPreview();
+      if (!decodedBuffer) return;
+      if (previewSource) {
+        stopPreview();
+        return;
+      }
+
+      const ctx = getAudioContext();
       const s = parseFloat($('startTrim').value);
       const e = parseFloat($('endTrim').value);
-      previewCtx = new (window.AudioContext || window.webkitAudioContext)();
-      previewSource = previewCtx.createBufferSource();
+      const duration = Math.max(0.1, e - s);
+
+      previewSource = ctx.createBufferSource();
       previewSource.buffer = decodedBuffer;
-      previewSource.connect(previewCtx.destination);
-      previewSource.start(0, s, Math.max(0.1, e - s));
+      previewSource.connect(ctx.destination);
+      previewSource.start(0, s, duration);
+      $('previewTrim').textContent = 'Stop Preview';
+
+      const playStart = performance.now();
+      const animatePlayhead = () => {
+        const current = s + (performance.now() - playStart) / 1000;
+        if (current <= e && previewSource) {
+          drawTrimWave(decodedBuffer, s, e, current);
+          previewRaf = requestAnimationFrame(animatePlayhead);
+        }
+      };
+      animatePlayhead();
+
       previewSource.onended = () => stopPreview();
     };
 
-    $('saveTrimWebm').onclick = async () => {
-      if (!decodedBuffer || exporting) return;
+    $('saveTrimWebm').onclick = () => {
+      if (!timedChunks.length) return;
       stopPreview();
-      exporting = true;
-      $('startDevice').disabled = true;
-      $('startMic').disabled = true;
-      setTrimButtonsDisabled(true);
-      setPill(true, 'Exporting');
 
+      const t0 = performance.now();
       const s = parseFloat($('startTrim').value);
       const e = parseFloat($('endTrim').value);
+      const mimeType = recorder?.mimeType || 'audio/webm;codecs=opus';
+      const trimmedWebm = exportInstantTrimmedWebm(timedChunks, s, e, mimeType);
+      if (!trimmedWebm) return;
 
-      try {
-        const trimmedWebm = await exportTrimmedWebm(decodedBuffer, s, e);
-        const filename = `trimmed-${Date.now()}.webm`;
-        downloadBlob(trimmedWebm, filename);
-        $('status').textContent = `Saved ${filename} (${(trimmedWebm.size / 1048576).toFixed(2)} MB, ${fmt(s)} – ${fmt(e)}).`;
-      } catch (err) {
-        $('status').textContent = `Trim export error: ${err.message}`;
-      } finally {
-        exporting = false;
-        $('startDevice').disabled = false;
-        $('startMic').disabled = false;
-        setTrimButtonsDisabled(false);
-        setPill(false, 'Review');
-      }
+      const ms = (performance.now() - t0).toFixed(1);
+      const filename = `trimmed-24k-mono-${Date.now()}.webm`;
+      downloadBlob(trimmedWebm, filename);
+      $('status').textContent = `Exported ${filename} in ${ms}ms (${(trimmedWebm.size / 1024).toFixed(1)} KB, ${fmt(s, true)} – ${fmt(e, true)}).`;
     };
 
     $('saveFullWebm').onclick = () => {
-      if (!fullBlob || exporting) return;
-      downloadBlob(fullBlob, `capture-${Date.now()}.webm`);
-      $('status').textContent = 'Saved full untrimmed .webm.';
+      if (!fullBlob) return;
+      const filename = `full-24k-mono-${Date.now()}.webm`;
+      downloadBlob(fullBlob, filename);
+      $('status').textContent = `Saved ${filename} (${(fullBlob.size / 1024).toFixed(1)} KB).`;
     };
   </script>
 </body>
