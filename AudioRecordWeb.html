@@ -15,6 +15,7 @@
       --muted: #94a3b8;
       --red: #e11d48;
       --green: #34d399;
+      --cyan: #38bdf8;
     }
 
     * { box-sizing: border-box; }
@@ -141,9 +142,24 @@
       font-variant-numeric: tabular-nums;
     }
 
+    .ascii-box {
+      display: none;
+      margin-top: 12px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: #080c13;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.82rem;
+      color: var(--cyan);
+      overflow-x: auto;
+      white-space: pre;
+    }
+    .ascii-box.active { display: block; }
+
     .inputs {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
       gap: 10px;
       margin-top: 12px;
     }
@@ -155,6 +171,18 @@
       color: var(--muted);
       font-size: 0.78rem;
     }
+
+    .chk-row {
+      display: flex;
+      flex-direction: row;
+      align-items: center;
+      gap: 8px;
+      margin-top: 12px;
+      font-size: 0.85rem;
+      color: var(--text);
+      cursor: pointer;
+    }
+    .chk-row input { min-height: auto; width: 16px; height: 16px; margin: 0; }
 
     input, select {
       min-height: 38px;
@@ -175,7 +203,7 @@
     <section class="panel top">
       <div>
         <h1>Matt's Audio Record</h1>
-        <p class="sub">Record and Trim as M4A</p>
+        <p class="sub">Max-Quality M4A Capture + Optional Trim Preview</p>
       </div>
       <div class="status" aria-live="polite">
         <span id="dot" class="dot"></span>
@@ -188,7 +216,7 @@
       <button id="stopBtn" disabled>Stop</button>
       <button id="playBtn" disabled>Preview Trim</button>
       <button id="stopPlayBtn" disabled>Stop Preview</button>
-      <button id="saveBtn" class="save" disabled>Save .m4a</button>
+      <button id="saveBtn" class="save" disabled>Save .m4a (Instant)</button>
       <div class="wake-group">
         <button id="wakeBtn" type="button" aria-pressed="false">Keep Awake: Off</button>
         <div id="wakeSq" class="wake-sq" title="Keep Awake indicator" aria-hidden="true"></div>
@@ -198,9 +226,11 @@
     <section class="panel">
       <canvas id="wave" width="1200" height="300"></canvas>
       <div class="meta">
-        <span>Drag left/right markers to trim</span>
+        <span>Drag left/right markers only if you want to trim</span>
         <span id="rangeText">0.00s / 0.00s · Est: 0.00 MB</span>
       </div>
+
+      <div id="asciiBox" class="ascii-box" aria-live="polite"></div>
 
       <div class="inputs">
         <label>Start (s)
@@ -209,22 +239,31 @@
         <label>End (s)
           <input id="endInp" type="number" step="0.05" min="0" value="0" />
         </label>
-        <label>Sample Rate
+        <label>Sample Rate (Highest → Lowest)
           <select id="rateSel">
-            <option value="48000" selected>48000 Hz</option>
+            <option value="96000" selected>96000 Hz (Max)</option>
+            <option value="48000">48000 Hz</option>
             <option value="44100">44100 Hz</option>
             <option value="32000">32000 Hz</option>
             <option value="24000">24000 Hz</option>
           </select>
         </label>
-        <label>Bitrate
+        <label>Bitrate (Highest → Lowest)
           <select id="bitrateSel">
-            <option value="128000" selected>128 kbps</option>
-            <option value="96000">96 kbps</option>
+            <option value="320000" selected>320 kbps (Max)</option>
+            <option value="256000">256 kbps</option>
             <option value="192000">192 kbps</option>
+            <option value="128000">128 kbps</option>
+            <option value="96000">96 kbps</option>
           </select>
         </label>
       </div>
+
+      <label class="chk-row">
+        <input id="autoSaveChk" type="checkbox" checked />
+        <span>Auto-save full .m4a immediately when recording stops (still keeps preview open)</span>
+      </label>
+
       <div class="meta">
         <span id="sizeNote">Last export: none</span>
         <span id="codecNote">Codec check: pending</span>
@@ -232,23 +271,33 @@
     </section>
 
     <p class="note">
-      Strict <code>.m4a</code> (AAC) export only. If your browser does not support <code>audio/mp4</code> recording,
-      saving is blocked instead of falling back to WAV, MP3, or WebM.
+      <strong>Max Quality M4A:</strong> Defaults to <code>96,000 Hz</code> and <code>320 kbps</code> AAC for both direct captures and trimmed exports.
+      If your browser or audio device caps sample rate at <code>48,000 Hz</code>, it automatically uses the highest rate your hardware permits.
     </p>
   </main>
 
   <script>
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     const OfflineCtx = window.OfflineAudioContext || window.webkitOfflineAudioContext;
-    let ctx = null, stream = null, recorder = null, chunks = [];
+    let ctx = null, ctxRate = 0, stream = null, recorder = null, chunks = [];
+    let rawM4aBlob = null, rawRate = 96000, rawBps = 320000;
     let buffer = null, duration = 0, source = null, playRaf = 0, playStartAt = 0, playLen = 0, playOffset = 0;
-    let drag = null, wakeEnabled = false, wakeSentinel = null;
+    let drag = null, wakeEnabled = false, wakeSentinel = null, isExporting = false;
 
     const $ = id => document.getElementById(id);
     const canvas = $("wave"), g = canvas.getContext("2d");
 
-    function ensureCtx() {
-      if (!ctx) ctx = new AudioCtx();
+    function ensureCtx(desiredRate) {
+      const target = Number(desiredRate) || Number($("rateSel").value) || 96000;
+      if (!ctx || ctxRate !== target) {
+        if (ctx) { try { ctx.close(); } catch {} }
+        try {
+          ctx = new AudioCtx({ sampleRate: target });
+        } catch {
+          ctx = new AudioCtx();
+        }
+        ctxRate = ctx.sampleRate;
+      }
       if (ctx.state === "suspended") ctx.resume();
       return ctx;
     }
@@ -256,6 +305,20 @@
     function setStatus(text, state = "") {
       $("status").textContent = text;
       $("dot").className = "dot" + (state ? " " + state : "");
+    }
+
+    function renderAsciiProgress(pct, label = "Exporting") {
+      const clamped = Math.max(0, Math.min(100, Math.floor(pct)));
+      const bars = "|".repeat(clamped);
+      const spaces = " ".repeat(100 - clamped);
+      $("asciiBox").classList.add("active");
+      $("asciiBox").textContent = `${label}: ${clamped}%\n[${bars}${spaces}]`;
+      setStatus(`Saving ${clamped}%`, "rec");
+    }
+
+    function hideAsciiProgress() {
+      $("asciiBox").classList.remove("active");
+      $("asciiBox").textContent = "";
     }
 
     function pickMp4Mime() {
@@ -268,52 +331,92 @@
       $("codecNote").textContent = m ? `M4A supported (${m})` : "M4A unsupported in this browser";
     }
 
+    function isTrimmed() {
+      if (!duration) return false;
+      const s = Number($("startInp").value) || 0;
+      const e = Number($("endInp").value) || duration;
+      return s > 0.05 || (duration - e) > 0.05;
+    }
+
+    function updateSaveButtonLabel() {
+      if (!rawM4aBlob) {
+        $("saveBtn").textContent = "Save .m4a";
+        return;
+      }
+      $("saveBtn").textContent = isTrimmed() ? "Save Trimmed .m4a" : "Save .m4a (Instant)";
+    }
+
+    function triggerDownload(blob, filename) {
+      const mb = (blob.size / (1024 * 1024)).toFixed(2);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+      return mb;
+    }
+
     function syncWakeUI() {
       $("wakeBtn").setAttribute("aria-pressed", String(wakeEnabled));
       $("wakeBtn").textContent = wakeEnabled ? "Keep Awake: On" : "Keep Awake: Off";
       $("wakeSq").classList.toggle("active", wakeEnabled);
     }
 
-    async function requestWakeLock() {
-      if (!("wakeLock" in navigator)) return false;
+    async function acquireOsWakeLock() {
+      if (!("wakeLock" in navigator) || wakeSentinel) return Boolean(wakeSentinel);
       try {
         wakeSentinel = await navigator.wakeLock.request("screen");
         wakeSentinel.addEventListener("release", () => { wakeSentinel = null; });
         return true;
-      } catch { return false; }
+      } catch {
+        return false;
+      }
+    }
+
+    async function releaseOsWakeLock() {
+      if (wakeSentinel) {
+        try { await wakeSentinel.release(); } catch {}
+        wakeSentinel = null;
+      }
     }
 
     async function toggleWakeLock() {
       if (!wakeEnabled) {
         wakeEnabled = true;
-        const locked = await requestWakeLock();
+        const locked = await acquireOsWakeLock();
         syncWakeUI();
-        setStatus(locked ? "Keep Awake enabled" : "Keep Awake on (no OS lock)", "ok");
+        if (!isExporting) setStatus(locked ? "Keep Awake enabled" : "Keep Awake on (no OS lock)", "ok");
       } else {
         wakeEnabled = false;
-        if (wakeSentinel) { try { await wakeSentinel.release(); } catch {} wakeSentinel = null; }
+        if (!isExporting) await releaseOsWakeLock();
         syncWakeUI();
-        setStatus("Keep Awake off");
+        if (!isExporting) setStatus("Keep Awake off");
       }
     }
 
     document.addEventListener("visibilitychange", async () => {
-      if (wakeEnabled && document.visibilityState === "visible" && !wakeSentinel) await requestWakeLock();
+      if ((wakeEnabled || isExporting) && document.visibilityState === "visible" && !wakeSentinel) {
+        await acquireOsWakeLock();
+      }
     });
 
     function range() {
       if (!duration) {
         $("rangeText").textContent = "0.00s / 0.00s · Est: 0.00 MB";
-        return [0, 0];
+        return;
       }
       const s = Math.max(0, Math.min(duration, Number($("startInp").value) || 0));
       const e = Math.max(s, Math.min(duration, Number($("endInp").value) || duration));
       $("startInp").value = s.toFixed(2);
       $("endInp").value = e.toFixed(2);
       const trimSec = e - s;
-      const bps = Number($("bitrateSel").value) || 128000;
-      const estMb = (bps * trimSec) / 8 / (1024 * 1024);
-      $("rangeText").textContent = `Trim: ${s.toFixed(2)}s – ${e.toFixed(2)}s (${trimSec.toFixed(2)}s) / ${duration.toFixed(2)}s · Est: ${estMb.toFixed(2)} MB`;
+      const bps = Number($("bitrateSel").value) || 320000;
+      const estMb = isTrimmed()
+        ? (bps * trimSec) / 8 / (1024 * 1024)
+        : (rawM4aBlob ? rawM4aBlob.size / (1024 * 1024) : 0);
+      $("rangeText").textContent = `Range: ${s.toFixed(2)}s – ${e.toFixed(2)}s (${trimSec.toFixed(2)}s) / ${duration.toFixed(2)}s · Size: ${estMb.toFixed(2)} MB`;
+      updateSaveButtonLabel();
       return [s, e];
     }
 
@@ -323,17 +426,14 @@
       g.fillRect(0, 0, w, h);
       g.strokeStyle = "rgba(148,163,184,0.16)";
       g.beginPath(); g.moveTo(0, h / 2); g.lineTo(w, h / 2); g.stroke();
-
       if (!buffer || !duration) return range();
       const [s, e] = range();
       const x1 = (s / duration) * w, x2 = (e / duration) * w;
-
       g.fillStyle = "rgba(56,189,248,0.12)";
       g.fillRect(x1, 0, Math.max(0, x2 - x1), h);
       g.fillStyle = "rgba(2,6,23,0.65)";
       g.fillRect(0, 0, x1, h);
       g.fillRect(x2, 0, w - x2, h);
-
       const data = buffer.getChannelData(0);
       const step = Math.max(1, Math.floor(data.length / w));
       const mid = h / 2;
@@ -354,10 +454,8 @@
         g.lineTo(x, mid + max * mid * 0.92);
       }
       g.stroke();
-
       g.fillStyle = "#38bdf8"; g.fillRect(x1 - 2, 0, 4, h);
       g.fillStyle = "#818cf8"; g.fillRect(x2 - 2, 0, 4, h);
-
       if (playheadSec !== null) {
         const px = (Math.max(0, Math.min(duration, playheadSec)) / duration) * w;
         g.fillStyle = "#f8fafc";
@@ -376,13 +474,18 @@
       const trimSec = Math.max(0.05, e - s);
       const frames = Math.max(1, Math.ceil(trimSec * targetRate));
       if (!OfflineCtx) {
-        const c = ensureCtx(), sr = buffer.sampleRate;
+        const c = ensureCtx(targetRate), sr = buffer.sampleRate;
         const a = Math.max(0, Math.floor(s * sr)), b = Math.min(buffer.length, Math.floor(e * sr));
         const out = c.createBuffer(buffer.numberOfChannels, Math.max(1, b - a), sr);
         for (let ch = 0; ch < buffer.numberOfChannels; ch++) out.copyToChannel(buffer.getChannelData(ch).subarray(a, b), ch);
         return out;
       }
-      const off = new OfflineCtx(buffer.numberOfChannels, frames, targetRate);
+      let off;
+      try {
+        off = new OfflineCtx(buffer.numberOfChannels, frames, targetRate);
+      } catch {
+        off = new OfflineCtx(buffer.numberOfChannels, Math.max(1, Math.ceil(trimSec * buffer.sampleRate)), buffer.sampleRate);
+      }
       const src = off.createBufferSource();
       src.buffer = buffer;
       src.connect(off.destination);
@@ -396,7 +499,7 @@
     }
 
     canvas.onpointerdown = e => {
-      if (!buffer) return;
+      if (!buffer || isExporting) return;
       stopPreview();
       canvas.setPointerCapture(e.pointerId);
       const t = xToSec(e.clientX), s = Number($("startInp").value) || 0, eSec = Number($("endInp").value) || duration;
@@ -407,7 +510,7 @@
     };
 
     canvas.onpointermove = e => {
-      if (!drag || !buffer) return;
+      if (!drag || !buffer || isExporting) return;
       const t = xToSec(e.clientX), s = Number($("startInp").value) || 0, eSec = Number($("endInp").value) || duration;
       if (drag === "start") $("startInp").value = Math.max(0, Math.min(t, eSec - 0.05)).toFixed(2);
       else $("endInp").value = Math.min(duration, Math.max(t, s + 0.05)).toFixed(2);
@@ -418,11 +521,35 @@
     $("wakeBtn").onclick = toggleWakeLock;
 
     $("capBtn").onclick = async () => {
+      const mp4Mime = pickMp4Mime();
+      if (!mp4Mime) return setStatus("Strict M4A unsupported here");
       if (!navigator.mediaDevices?.getDisplayMedia) return setStatus("Capture unsupported");
+
       stopPreview();
-      const c = ensureCtx();
-      try { stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true }); }
-      catch { return setStatus("Cancelled"); }
+      hideAsciiProgress();
+      rawM4aBlob = null;
+      buffer = null;
+      duration = 0;
+      draw();
+
+      const desiredRate = Number($("rateSel").value) || 96000;
+      const bps = Number($("bitrateSel").value) || 320000;
+      const c = ensureCtx(desiredRate);
+
+      try {
+        stream = await navigator.mediaDevices.getDisplayMedia({
+          video: true,
+          audio: {
+            sampleRate: desiredRate,
+            channelCount: 2,
+            echoCancellation: false,
+            noiseSuppression: false,
+            autoGainControl: false
+          }
+        });
+      } catch {
+        return setStatus("Cancelled");
+      }
 
       const audioTracks = stream.getAudioTracks();
       if (!audioTracks.length) {
@@ -431,44 +558,87 @@
       }
       stream.getVideoTracks().forEach(t => t.stop());
 
+      const rawStream = new MediaStream(audioTracks);
+      const micSrc = c.createMediaStreamSource(rawStream);
+      const recordDest = c.createMediaStreamDestination();
+      micSrc.connect(recordDest);
+
+      rawRate = c.sampleRate;
+      rawBps = bps;
       chunks = [];
-      recorder = new MediaRecorder(new MediaStream(audioTracks));
+
+      try {
+        recorder = new MediaRecorder(recordDest.stream, {
+          mimeType: mp4Mime,
+          audioBitsPerSecond: bps
+        });
+      } catch {
+        recorder = new MediaRecorder(recordDest.stream, { mimeType: mp4Mime });
+      }
+
       recorder.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
       recorder.onstop = async () => {
+        try { micSrc.disconnect(); } catch {}
         stream?.getTracks().forEach(t => t.stop());
         stream = null;
-        $("stopBtn").disabled = true; $("capBtn").disabled = false;
-        const blob = new Blob(chunks, { type: recorder.mimeType || "audio/webm" });
-        if (!blob.size) return setStatus("Empty capture");
-        buffer = await c.decodeAudioData(await blob.arrayBuffer());
-        duration = buffer.duration;
-        $("startInp").max = $("endInp").max = duration.toFixed(2);
-        $("startInp").value = "0.00"; $("endInp").value = duration.toFixed(2);
-        $("playBtn").disabled = $("saveBtn").disabled = false;
-        setStatus(`Ready (${duration.toFixed(1)}s)`, "ok");
-        draw();
+        $("stopBtn").disabled = true;
+        $("capBtn").disabled = false;
+
+        rawM4aBlob = new Blob(chunks, { type: "audio/mp4" });
+        if (!rawM4aBlob.size) return setStatus("Empty capture");
+
+        $("saveBtn").disabled = false;
+        updateSaveButtonLabel();
+
+        if ($("autoSaveChk").checked) {
+          const mb = triggerDownload(rawM4aBlob, `recording-${rawRate}Hz-${Math.round(rawBps / 1000)}k-${Date.now()}.m4a`);
+          $("sizeNote").textContent = `Auto-saved: ${mb} MB @ ${rawRate} Hz, ${Math.round(rawBps / 1000)}k`;
+          setStatus(`Saved ${mb} MB · Decoding waveform...`, "ok");
+        } else {
+          setStatus("Decoding waveform for preview...", "ok");
+        }
+
+        try {
+          buffer = await c.decodeAudioData(await rawM4aBlob.arrayBuffer());
+          duration = buffer.duration;
+          $("startInp").max = $("endInp").max = duration.toFixed(2);
+          $("startInp").value = "0.00";
+          $("endInp").value = duration.toFixed(2);
+          $("playBtn").disabled = false;
+          setStatus(`Ready (${duration.toFixed(1)}s @ ${rawRate} Hz)`, "ok");
+          draw();
+        } catch {
+          setStatus("Saved M4A (Waveform preview unavailable)", "ok");
+        }
       };
+
       audioTracks[0].onended = () => { if (recorder?.state !== "inactive") recorder.stop(); };
-      recorder.start();
-      $("capBtn").disabled = true; $("stopBtn").disabled = false;
-      setStatus("Recording...", "rec");
+      recorder.start(1000);
+      $("capBtn").disabled = true;
+      $("stopBtn").disabled = false;
+      $("playBtn").disabled = $("saveBtn").disabled = true;
+      setStatus(`Recording .m4a (${rawRate} Hz · ${Math.round(bps / 1000)}k)...`, "rec");
     };
 
     $("stopBtn").onclick = () => { if (recorder?.state !== "inactive") recorder.stop(); };
     $("stopPlayBtn").onclick = stopPreview;
 
     $("playBtn").onclick = async () => {
-      if (!buffer) return;
+      if (!buffer || isExporting) return;
       stopPreview();
-      const c = ensureCtx(), [s, e] = range(), rate = Number($("rateSel").value) || 48000;
+      const rate = Number($("rateSel").value) || 96000;
+      const c = ensureCtx(rate), [s, e] = range();
       const sliced = await sliceAndResample(s, e, rate);
       source = c.createBufferSource();
       source.buffer = sliced;
       source.connect(c.destination);
-      playStartAt = c.currentTime; playLen = sliced.duration; playOffset = s;
+      playStartAt = c.currentTime;
+      playLen = sliced.duration;
+      playOffset = s;
       source.onended = stopPreview;
       source.start();
       $("stopPlayBtn").disabled = false;
+
       const tick = () => {
         const elapsed = c.currentTime - playStartAt;
         if (elapsed >= playLen) return stopPreview();
@@ -479,42 +649,84 @@
     };
 
     $("saveBtn").onclick = async () => {
+      if (!rawM4aBlob || isExporting) return;
+      stopPreview();
+
+      if (!isTrimmed()) {
+        const mb = triggerDownload(rawM4aBlob, `recording-${rawRate}Hz-${Math.round(rawBps / 1000)}k-${Date.now()}.m4a`);
+        $("sizeNote").textContent = `Last export: ${mb} MB (Direct @ ${rawRate} Hz, ${Math.round(rawBps / 1000)}k)`;
+        setStatus(`Saved ${mb} MB .m4a instantly`, "ok");
+        return;
+      }
+
       if (!buffer) return;
       const mp4Mime = pickMp4Mime();
       if (!mp4Mime) return setStatus("Strict M4A unsupported here");
 
-      stopPreview();
-      $("saveBtn").disabled = $("capBtn").disabled = true;
-      setStatus("Encoding .m4a...", "rec");
+      isExporting = true;
+      $("saveBtn").disabled = $("capBtn").disabled = $("playBtn").disabled = true;
+      let progressTimer = 0;
 
-      const c = ensureCtx(), [s, e] = range(), rate = Number($("rateSel").value) || 48000;
-      const sliced = await sliceAndResample(s, e, rate);
-      const dest = c.createMediaStreamDestination(), src = c.createBufferSource();
-      src.buffer = sliced;
-      src.playbackRate.value = 1;
-      src.connect(dest);
+      try {
+        await acquireOsWakeLock();
+        renderAsciiProgress(0, "Preparing trim");
 
-      const bps = Number($("bitrateSel").value) || 128000;
-      const rec = new MediaRecorder(dest.stream, { mimeType: mp4Mime, audioBitsPerSecond: bps });
-      const parts = [];
-      rec.ondataavailable = ev => { if (ev.data.size) parts.push(ev.data); };
-      const done = new Promise(r => { rec.onstop = r; });
-      rec.start();
-      src.start();
-      src.onended = () => setTimeout(() => rec.stop(), 200);
-      await done;
+        const rate = Number($("rateSel").value) || 96000;
+        const bps = Number($("bitrateSel").value) || 320000;
+        const c = ensureCtx(rate), [s, e] = range();
+        const sliced = await sliceAndResample(s, e, rate);
+        const totalSec = sliced.duration;
 
-      const out = new Blob(parts, { type: "audio/mp4" });
-      const mb = (out.size / (1024 * 1024)).toFixed(2);
-      $("sizeNote").textContent = `Last export: ${mb} MB @ ${rate} Hz, ${Math.round(bps / 1000)}k`;
+        const dest = c.createMediaStreamDestination();
+        const src = c.createBufferSource();
+        src.buffer = sliced;
+        src.playbackRate.value = 1;
+        src.connect(dest);
 
-      const url = URL.createObjectURL(out), a = document.createElement("a");
-      a.href = url;
-      a.download = `trimmed-${rate}.m4a`;
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(url), 4000);
-      $("saveBtn").disabled = $("capBtn").disabled = false;
-      setStatus(`Saved ${mb} MB .m4a`, "ok");
+        let rec;
+        try {
+          rec = new MediaRecorder(dest.stream, { mimeType: mp4Mime, audioBitsPerSecond: bps });
+        } catch {
+          rec = new MediaRecorder(dest.stream, { mimeType: mp4Mime });
+        }
+
+        const parts = [];
+        rec.ondataavailable = ev => { if (ev.data.size) parts.push(ev.data); };
+        const done = new Promise(r => { rec.onstop = r; });
+
+        const exportStartTime = c.currentTime;
+        renderAsciiProgress(0, "Encoding .m4a");
+
+        progressTimer = setInterval(() => {
+          const elapsed = c.currentTime - exportStartTime;
+          const pct = Math.min(99, (elapsed / totalSec) * 100);
+          renderAsciiProgress(pct, "Encoding .m4a");
+        }, 100);
+
+        rec.start(500);
+        src.start();
+        src.onended = () => setTimeout(() => {
+          if (rec.state !== "inactive") rec.stop();
+        }, 200);
+
+        await done;
+        clearInterval(progressTimer);
+        renderAsciiProgress(100, "Encoding .m4a");
+
+        const out = new Blob(parts, { type: "audio/mp4" });
+        const mb = triggerDownload(out, `trimmed-${sliced.sampleRate}Hz-${Math.round(bps / 1000)}k.m4a`);
+        $("sizeNote").textContent = `Last export: ${mb} MB @ ${sliced.sampleRate} Hz, ${Math.round(bps / 1000)}k`;
+        setStatus(`Saved trimmed ${mb} MB .m4a`, "ok");
+        setTimeout(hideAsciiProgress, 2500);
+      } catch (err) {
+        clearInterval(progressTimer);
+        hideAsciiProgress();
+        setStatus("Export interrupted", "");
+      } finally {
+        isExporting = false;
+        if (!wakeEnabled) await releaseOsWakeLock();
+        $("saveBtn").disabled = $("capBtn").disabled = $("playBtn").disabled = false;
+      }
     };
 
     $("startInp").oninput = $("endInp").oninput = $("bitrateSel").onchange = () => draw();
@@ -525,3 +737,5 @@
   </script>
 </body>
 </html>
+
+
