@@ -1,0 +1,1882 @@
+<!DOCTYPE html>
+<html lang="en" translate="no">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="google" content="notranslate" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b0f17" />
+  <title>Matt's Audio Studio — Record M4A &amp; Base64 Game Audio Converter</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0b0f17;
+      --panel: #121826;
+      --panel-2: #182235;
+      --line: rgba(148, 163, 184, 0.18);
+      --text: #e6edf7;
+      --muted: #94a3b8;
+      --red: #e11d48;
+      --green: #34d399;
+      --cyan: #38bdf8;
+      --accent: #3b82f6;
+      --err: #f85149;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      background:
+        radial-gradient(800px 380px at 15% -5%, rgba(56, 189, 248, 0.14), transparent 60%),
+        radial-gradient(800px 380px at 85% 0%, rgba(129, 140, 248, 0.14), transparent 60%),
+        var(--bg);
+      color: var(--text);
+      font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .studio-wrap {
+      width: min(1280px, 100%);
+      margin: 0 auto;
+      padding: max(16px, env(safe-area-inset-top)) 16px max(28px, env(safe-area-inset-bottom));
+      display: grid;
+      gap: 16px;
+    }
+
+    .studio-header {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 16px 18px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .studio-header h1 {
+      margin: 0;
+      font-size: 1.3rem;
+      letter-spacing: -0.02em;
+    }
+
+    .studio-header .sub {
+      margin: 3px 0 0;
+      color: var(--muted);
+      font-size: 0.85rem;
+    }
+
+    .studio-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      align-items: start;
+    }
+
+    @media (max-width: 1020px) {
+      .studio-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .module-col {
+      display: grid;
+      gap: 14px;
+    }
+
+    .panel {
+      background: var(--panel);
+      border: 4px solid var(--line);
+      border-radius: 14px;
+      padding: 16px;
+    }
+
+    /* 1. Matt's Audio Studio (Top Header Panel) */
+    .studio-header {
+	border-width: 4px;
+      border-color: #FF9800; }
+
+    /* 2. Step 1: Max-Quality M4A Capture (Buttons Panel) */
+    .studio-grid .module-col:first-child .panel:nth-child(1) {
+      border-color: #00FF00; }
+
+    /* 3. Step 1: Recorder Waveform & Trim Settings Panel */
+    .studio-grid .module-col:first-child .panel:nth-child(2) {
+      border-color: #00FF00; }
+
+    /* 4. Direct Pipeline Note Panel */
+    .studio-grid .module-col:first-child .panel:nth-child(3) {
+      border-color: #C0C0C0; }
+
+    /* 5. Step 2: Audio & MP4 Base64 Converter Panel */
+    .studio-grid .module-col:last-child .panel {
+      border-color: #00FFFF; }
+
+
+    .section-head {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .section-head h2 {
+      margin: 0;
+      font-size: 1.05rem;
+      letter-spacing: -0.01em;
+    }
+
+    .badge-step {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      background: rgba(56, 189, 248, 0.15);
+      color: var(--cyan);
+      margin-right: 6px;
+    }
+
+    /* Recorder Styles */
+    .rec-status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: var(--panel-2);
+      border: 1px solid var(--line);
+      font-size: 0.82rem;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+    .dot.rec { background: var(--red); box-shadow: 0 0 10px var(--red); }
+    .dot.ok { background: var(--green); }
+
+    .rec-actions {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+      gap: 10px;
+      align-items: stretch;
+    }
+
+    .wake-group { display: flex; align-items: center; gap: 8px; }
+    .wake-group button { flex: 1; }
+
+    .wake-sq {
+      width: 44px;
+      height: 44px;
+      flex: 0 0 44px;
+      border-radius: 8px;
+      background: #450a0a;
+      border: 1px solid rgba(248, 113, 113, 0.35);
+    }
+
+    .wake-sq.active {
+      border-color: rgba(52, 211, 153, 0.6);
+      animation: wakeBlink 1.1s steps(1, end) infinite;
+    }
+
+    @keyframes wakeBlink {
+      0%, 49% { background: #16a34a; }
+      50%, 100% { background: #05070b; }
+    }
+
+    button {
+      min-height: 40px;
+      border-radius: 9px;
+      border: 1px solid var(--line);
+      background: var(--panel-2);
+      color: var(--text);
+      font-size: 0.88rem;
+      font-weight: 600;
+      padding: 8px 12px;
+      cursor: pointer;
+    }
+
+    button:hover:not(:disabled) { border-color: rgba(56, 189, 248, 0.55); }
+    button:disabled { opacity: 0.42; cursor: not-allowed; }
+    button[aria-pressed="true"] { border-color: rgba(52, 211, 153, 0.7); color: #bbf7d0; }
+
+    .btn-rec { background: var(--red); border-color: transparent; color: #fff; }
+    .btn-save { background: linear-gradient(135deg, #0284c7, #4f46e5); border-color: transparent; color: #fff; }
+    .btn-bridge { background: linear-gradient(135deg, #059669, #0284c7); border-color: transparent; color: #fff; }
+    .btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .btn-danger { background: #da3633; border-color: #f85149; color: #fff; }
+
+    canvas {
+      display: block;
+      width: 100%;
+      border-radius: 10px;
+      border: 1px solid var(--line);
+      background: #080c13;
+      touch-action: none;
+      cursor: ew-resize;
+    }
+
+    #rec_wave { height: clamp(140px, 22vh, 190px); }
+    #b64_waveformCanvas { height: 110px; }
+
+    .meta {
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 8px;
+      color: var(--muted);
+      font-size: 0.8rem;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .ascii-box {
+      display: none;
+      margin-top: 12px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: #080c13;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.78rem;
+      color: var(--cyan);
+      overflow-x: auto;
+      white-space: pre;
+    }
+    .ascii-box.active { display: block; }
+
+    /* <-- UPDATED: Compact Start/End columns for Step 1 --> */
+    .rec-inputs {
+      display: grid;
+      grid-template-columns: 82px 82px 1fr 1fr;
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .rec-inputs input[type="number"] {
+      width: 100%;
+      min-width: 0;
+      padding: 6px 8px;
+    }
+
+    @media (max-width: 520px) {
+      .rec-inputs {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+
+    .rec-inputs label,
+    .b64-settings-row label {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      color: var(--muted);
+      font-size: 0.78rem;
+    }
+
+    .chk-row {
+      display: flex;
+      flex-direction: row;
+      align-items: center;
+      gap: 8px;
+      margin-top: 12px;
+      font-size: 0.84rem;
+      color: var(--text);
+      cursor: pointer;
+    }
+    .chk-row input { min-height: auto; width: 16px; height: 16px; margin: 0; }
+
+    input[type="number"], select {
+      min-height: 36px;
+      border-radius: 8px;
+      border: 1px solid var(--line);
+      background: #0b0f17;
+      color: var(--text);
+      padding: 6px 10px;
+      font-size: 0.88rem;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .note { color: var(--muted); font-size: 0.8rem; line-height: 1.45; margin: 0; }
+
+    /* Base64 Converter Styles */
+    .b64-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .b64-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .b64-inline-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.84rem;
+      color: var(--text);
+    }
+
+    /* <-- UPDATED: Compact Start/End boxes for Step 2 --> */
+    .b64-inline-label input[type="number"] {
+      width: 64px;
+      padding: 5px 6px;
+    }
+
+    input[type="file"] {
+      width: 100%;
+      font-size: 0.86rem;
+      color: var(--muted);
+      background: #0b0f17;
+      border: 1px dashed var(--line);
+      border-radius: 8px;
+      padding: 8px 10px;
+    }
+
+    input[type="range"] {
+      width: 140px;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .b64-settings-row {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+
+    @media (max-width: 460px) {
+      .b64-settings-row {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .disabled-opt { opacity: 0.5; }
+
+    #b64_previewPanel {
+      display: none;
+      flex-direction: column;
+      gap: 10px;
+      background: #0d121d;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 12px;
+    }
+
+    #b64_previewPanel.visible { display: flex; }
+
+    .trim-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    .gain-badge {
+      font-family: ui-monospace, monospace;
+      font-size: 0.8rem;
+      min-width: 54px;
+      color: var(--text);
+    }
+
+    textarea#b64_output {
+      width: 100%;
+      height: 155px;
+      background: #080c13;
+      color: #a5d6ff;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 10px;
+      font-family: ui-monospace, monospace;
+      font-size: 12px;
+      word-break: break-all;
+      resize: vertical;
+    }
+
+    .b64-status {
+      font-size: 0.82rem;
+      color: var(--muted);
+      min-height: 18px;
+    }
+    .b64-status.ok { color: var(--green); }
+    .b64-status.err { color: var(--err); }
+  </style>
+</head>
+<body>
+  <div class="studio-wrap">
+    <header class="studio-header">
+      <div>
+        <h1>Matt's Audio Studio</h1>
+        <p class="sub">Step 1: Capture &amp; Trim Device Audio (.m4a) &nbsp;→&nbsp; Step 2: Compress &amp; Convert to Base64 for HTML Games</p>
+      </div>
+    </header>
+
+    <div class="studio-grid">
+      <!-- ==================== LEFT COLUMN: RECORDER ==================== -->
+      <div class="module-col">
+        <section class="panel">
+          <div class="section-head">
+            <h2><span class="badge-step">Step 1</span>Max-Quality M4A Capture</h2>
+            <div class="rec-status-pill" aria-live="polite">
+              <span id="rec_dot" class="dot"></span>
+              <span id="rec_status">Idle</span>
+            </div>
+          </div>
+          <div class="rec-actions">
+            <button id="rec_capBtn" class="btn-rec">Record</button>
+            <button id="rec_stopBtn" disabled>Stop</button>
+            <button id="rec_playBtn" disabled>Preview Trim</button>
+            <button id="rec_stopPlayBtn" disabled>Stop Preview</button>
+            <button id="rec_saveBtn" class="btn-save" disabled>Save .m4a (Instant)</button>
+            <button id="rec_sendB64Btn" class="btn-bridge" disabled>Send to Base64 →</button>
+            <div class="wake-group">
+              <button id="rec_wakeBtn" type="button" aria-pressed="false">Keep Awake: Off</button>
+              <div id="rec_wakeSq" class="wake-sq" title="Keep Awake indicator" aria-hidden="true"></div>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel">
+          <canvas id="rec_wave" width="1200" height="300"></canvas>
+          <div class="meta">
+            <span>Drag left/right markers only if you want to trim</span>
+            <span id="rec_rangeText">0.00s / 0.00s · Est: 0.00 MB</span>
+          </div>
+
+          <div id="rec_asciiBox" class="ascii-box" aria-live="polite"></div>
+
+          <div class="rec-inputs">
+            <label>Start (s)
+              <input id="rec_startInp" type="number" step="0.05" min="0" value="0" />
+            </label>
+            <label>End (s)
+              <input id="rec_endInp" type="number" step="0.05" min="0" value="0" />
+            </label>
+            <label>Sample Rate (Highest → Lowest)
+              <select id="rec_rateSel">
+                <option value="96000" selected>96000 Hz (Max)</option>
+                <option value="48000">48000 Hz</option>
+                <option value="44100">44100 Hz</option>
+                <option value="32000">32000 Hz</option>
+                <option value="24000">24000 Hz</option>
+              </select>
+            </label>
+            <label>Bitrate (Highest → Lowest)
+              <select id="rec_bitrateSel">
+                <option value="320000" selected>320 kbps (Max)</option>
+                <option value="256000">256 kbps</option>
+                <option value="192000">192 kbps</option>
+                <option value="128000">128 kbps</option>
+                <option value="96000">96 kbps</option>
+              </select>
+            </label>
+          </div>
+
+          <label class="chk-row">
+            <input id="rec_autoSaveChk" type="checkbox" checked />
+            <span>Auto-save full .m4a immediately when recording stops (still keeps preview open)</span>
+          </label>
+
+          <div class="meta">
+            <span id="rec_sizeNote">Last export: none</span>
+            <span id="rec_codecNote">Codec check: pending</span>
+          </div>
+        </section>
+
+        <section class="panel">
+          <p class="note">
+            <strong>Direct Pipeline:</strong> Click <strong>Send to Base64 →</strong> anytime after recording to push your exact trimmed audio directly into the converter on the right—no file download needed.
+            Defaults to <code>96,000 Hz</code> and <code>320 kbps</code> AAC (or the highest rate your hardware permits).
+          </p>
+        </section>
+      </div>
+
+      <!-- ==================== RIGHT COLUMN: BASE64 CONVERTER ==================== -->
+      <div class="module-col">
+        <section class="panel b64-stack">
+          <div class="section-head" style="margin-bottom:0;">
+            <h2><span class="badge-step">Step 2</span>Audio &amp; MP4 Base64 Converter</h2>
+          </div>
+
+          <input id="b64_fileInput" type="file" accept="audio/*,video/mp4,.m4a" />
+
+          <div class="b64-settings-row">
+            <label>Output Format:
+              <select id="b64_codecSelect">
+                <option value="wav" selected>WAV Base64</option>
+                <option value="ogg-opus">OGG Opus Base64</option>
+              </select>
+            </label>
+
+            <label>Sample Rate:
+              <select id="b64_rateSelect">
+                <option value="3000" selected>3,000 Hz (Web Audio min)</option>
+                <option value="4000">4,000 Hz (Ultra Tiny)</option>
+                <option value="6000">6,000 Hz (Lo-Fi)</option>
+                <option value="8000">8,000 Hz (Tiny / Phone)</option>
+                <option value="11025">11,025 Hz (Retro SFX)</option>
+                <option value="16000">16,000 Hz (Voice / Clean)</option>
+                <option value="22050">22,050 Hz (Medium)</option>
+                <option value="44100">44,100 Hz (Full)</option>
+              </select>
+            </label>
+
+            <label id="b64_bitsLabel">Bit Depth (WAV):
+              <select id="b64_bitsSelect">
+                <option value="8" selected>8-bit PCM</option>
+                <option value="16">16-bit PCM</option>
+                <option value="4">4-bit IMA ADPCM</option>
+              </select>
+            </label>
+
+            <label>Channels:
+              <select id="b64_channelsSelect">
+                <option value="1" selected>Mono (1 ch)</option>
+                <option value="2">Stereo (2 ch)</option>
+              </select>
+            </label>
+          </div>
+
+          <div class="b64-row">
+            <label class="b64-inline-label"><input type="radio" name="b64_fmt" value="dataurl" checked /> Data URL</label>
+            <label class="b64-inline-label"><input type="radio" name="b64_fmt" value="raw" /> Raw Base64</label>
+          </div>
+
+          <div class="b64-row">
+            <button id="b64_convertBtn" class="btn-primary" disabled>Convert Output</button>
+            <button id="b64_resetBtn" class="btn-danger">Reset</button>
+            <button id="b64_previewBtn" disabled>Preview Output</button>
+            <button id="b64_copyBtn" disabled>Copy Base64</button>
+          </div>
+
+          <div id="b64_previewPanel">
+            <div class="trim-header">
+              <span>Drag on waveform to fine-trim selection:</span>
+              <span id="b64_trimInfo">0.00s / 0.00s</span>
+            </div>
+
+            <canvas id="b64_waveformCanvas" width="580" height="110"></canvas>
+
+            <div class="b64-row">
+              <button id="b64_playTrimBtn" class="btn-primary" type="button">▶ Play Output</button>
+              <button id="b64_stopTrimBtn" type="button">■ Stop</button>
+              <label class="b64-inline-label">Start (s): <input type="number" id="b64_trimStartInput" step="0.01" min="0" value="0" /></label>
+              <label class="b64-inline-label">End (s): <input type="number" id="b64_trimEndInput" step="0.01" min="0" value="0" /></label>
+              <button id="b64_resetTrimBtn" type="button">Full Audio</button>
+            </div>
+
+            <div class="b64-row">
+              <label class="b64-inline-label">Gain (Volume):
+                <input type="range" id="b64_gainSlider" min="-24" max="24" step="1" value="0" />
+              </label>
+              <span id="b64_gainLabel" class="gain-badge">0 dB</span>
+              <button id="b64_resetGainBtn" type="button">Reset 0 dB</button>
+            </div>
+          </div>
+
+          <textarea id="b64_output" readonly placeholder="Converted Base64 output..."></textarea>
+
+          <div id="b64_status" class="b64-status">Select an audio/MP4 file above, or record and click "Send to Base64 →".</div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== SCRIPT 1: BASE64 CONVERTER ==================== -->
+  <script>
+    (() => {
+      const fileInput = document.getElementById("b64_fileInput");
+      const codecSelect = document.getElementById("b64_codecSelect");
+      const rateSelect = document.getElementById("b64_rateSelect");
+      const bitsLabel = document.getElementById("b64_bitsLabel");
+      const bitsSelect = document.getElementById("b64_bitsSelect");
+      const channelsSelect = document.getElementById("b64_channelsSelect");
+      const convertBtn = document.getElementById("b64_convertBtn");
+      const previewBtn = document.getElementById("b64_previewBtn");
+      const copyBtn = document.getElementById("b64_copyBtn");
+      const outputEl = document.getElementById("b64_output");
+      const statusEl = document.getElementById("b64_status");
+      const fmtRadios = document.querySelectorAll('input[name="b64_fmt"]');
+      const resetBtn = document.getElementById("b64_resetBtn");
+
+      const previewPanel = document.getElementById("b64_previewPanel");
+      const canvas = document.getElementById("b64_waveformCanvas");
+      const ctx = canvas.getContext("2d");
+      const trimInfoEl = document.getElementById("b64_trimInfo");
+      const trimStartInput = document.getElementById("b64_trimStartInput");
+      const trimEndInput = document.getElementById("b64_trimEndInput");
+      const playTrimBtn = document.getElementById("b64_playTrimBtn");
+      const stopTrimBtn = document.getElementById("b64_stopTrimBtn");
+      const resetTrimBtn = document.getElementById("b64_resetTrimBtn");
+      const gainSlider = document.getElementById("b64_gainSlider");
+      const gainLabel = document.getElementById("b64_gainLabel");
+      const resetGainBtn = document.getElementById("b64_resetGainBtn");
+
+      let currentBlob = null;
+      let cachedDataUrl = "";
+      let lastRawChannels = null;
+      let lastSrcRate = 44100;
+      let totalDuration = 0;
+      let trimStart = 0;
+      let trimEnd = 0;
+      let encodeJobId = 0;
+
+      let isDragging = false;
+      let dragStartX = 0;
+      let activePlayCtx = null;
+      let playAnimFrame = null;
+      let playheadSec = null;
+
+      function setStatus(msg, type = "") {
+        statusEl.textContent = msg;
+        statusEl.className = "b64-status" + (type ? " " + type : "");
+      }
+
+      function getSelectedFormat() {
+        return document.querySelector('input[name="b64_fmt"]:checked').value;
+      }
+
+      function getGainMultiplier() {
+        const db = Number(gainSlider.value) || 0;
+        return Math.pow(10, db / 20);
+      }
+
+      function updateCodecUiState() {
+        const isWav = codecSelect.value === "wav";
+        bitsSelect.disabled = !isWav;
+        bitsLabel.classList.toggle("disabled-opt", !isWav);
+      }
+
+      function refreshTextarea() {
+        if (!cachedDataUrl) return;
+        if (getSelectedFormat() === "raw") {
+          const idx = cachedDataUrl.indexOf(",");
+          outputEl.value = idx !== -1 ? cachedDataUrl.slice(idx + 1) : cachedDataUrl;
+        } else {
+          outputEl.value = cachedDataUrl;
+        }
+      }
+
+      function writeAscii(view, off, str) {
+        for (let i = 0; i < str.length; i++) {
+          view.setUint8(off + i, str.charCodeAt(i));
+        }
+      }
+
+      function getChannelSample(ch0, ch1, hasTwoInputChannels, idx) {
+        const s0 = ch0.at(idx) ?? 0;
+        if (!hasTwoInputChannels) return s0;
+        const s1 = ch1.at(idx) ?? s0;
+        return (s0 + s1) * 0.5;
+      }
+
+      function encodePcmWav(channels, srcRate, targetRate, bitDepth, numChannels, startSec, endSec) {
+        const step = srcRate / targetRate;
+        const ch0 = channels.at(0);
+        const hasTwoInputChannels = channels.length > 1;
+        const ch1 = hasTwoInputChannels ? channels.at(1) : ch0;
+
+        const startSample = Math.max(0, Math.floor(startSec * srcRate));
+        const endSample = Math.min(ch0.length, Math.floor(endSec * srcRate));
+        const sliceLen = Math.max(1, endSample - startSample);
+
+        const outLen = Math.max(1, Math.floor(sliceLen / step));
+        const bytesPerSample = bitDepth / 8;
+        const blockAlign = numChannels * bytesPerSample;
+        const byteRate = targetRate * blockAlign;
+
+        const dataSize = outLen * blockAlign;
+        const buffer = new ArrayBuffer(44 + dataSize);
+        const view = new DataView(buffer);
+
+        writeAscii(view, 0, "RIFF");
+        view.setUint32(4, 36 + dataSize, true);
+        writeAscii(view, 8, "WAVEfmt ");
+        view.setUint32(16, 16, true);
+        view.setUint16(20, 1, true);
+        view.setUint16(22, numChannels, true);
+        view.setUint32(24, targetRate, true);
+        view.setUint32(28, byteRate, true);
+        view.setUint16(32, blockAlign, true);
+        view.setUint16(34, bitDepth, true);
+        writeAscii(view, 36, "data");
+        view.setUint32(40, dataSize, true);
+
+        const gain = getGainMultiplier();
+        for (let i = 0; i < outLen; i++) {
+          const idx = Math.min(endSample - 1, startSample + Math.floor(i * step));
+          const mono = getChannelSample(ch0, ch1, hasTwoInputChannels, idx);
+
+          for (let c = 0; c < numChannels; c++) {
+            const rawCh = c === 0 ? mono : (hasTwoInputChannels ? (ch1.at(idx) ?? mono) : mono);
+            const s = Math.max(-1, Math.min(1, rawCh * gain));
+            const sampleOffset = 44 + (i * numChannels + c) * bytesPerSample;
+            if (bitDepth === 8) {
+              view.setUint8(sampleOffset, Math.round((s + 1) * 127.5));
+            } else {
+              view.setInt16(sampleOffset, s < 0 ? s * 0x8000 : s * 0x7fff, true);
+            }
+          }
+        }
+        return new Blob([buffer], { type: "audio/wav" });
+      }
+
+      function encodeImaAdpcmWav(channels, srcRate, targetRate, numChannels, startSec, endSec) {
+        const step = srcRate / targetRate;
+        const ch0 = channels.at(0);
+        const hasTwoInputChannels = channels.length > 1;
+        const ch1 = hasTwoInputChannels ? channels.at(1) : ch0;
+
+        const startSample = Math.max(0, Math.floor(startSec * srcRate));
+        const endSample = Math.min(ch0.length, Math.floor(endSec * srcRate));
+        const sliceLen = Math.max(1, endSample - startSample);
+
+        const blockAlign = 256 * numChannels;
+        const samplesPerChannelBlock = ((256 - 4) * 2) + 1;
+        const rawLen = Math.max(1, Math.floor(sliceLen / step));
+        const numBlocks = Math.max(1, Math.ceil(rawLen / samplesPerChannelBlock));
+        const dataSize = numBlocks * blockAlign;
+
+        const idxTable = [-1, -1, -1, -1, 2, 4, 6, 8, -1, -1, -1, -1, 2, 4, 6, 8];
+        const stepTable =;
+
+        const buffer = new ArrayBuffer(48 + dataSize);
+        const view = new DataView(buffer);
+
+        writeAscii(view, 0, "RIFF");
+        view.setUint32(4, 40 + dataSize, true);
+        writeAscii(view, 8, "WAVEfmt ");
+        view.setUint32(16, 20, true);
+        view.setUint16(20, 17, true);
+        view.setUint16(22, numChannels, true);
+        view.setUint32(24, targetRate, true);
+        view.setUint32(28, Math.floor((targetRate * blockAlign) / samplesPerChannelBlock), true);
+        view.setUint16(32, blockAlign, true);
+        view.setUint16(34, 4, true);
+        view.setUint16(36, 2, true);
+        view.setUint16(38, samplesPerChannelBlock, true);
+        writeAscii(view, 40, "data");
+        view.setUint32(44, dataSize, true);
+
+        const gain = getGainMultiplier();
+        const getSampleForChannel = (chIdx, n) => {
+          const s0 = startSample + Math.floor(n * step);
+          if (s0 >= endSample) return 0;
+          const start = Math.min(endSample - 1, s0);
+          const end = Math.min(endSample, Math.max(start + 1, startSample + Math.floor((n + 1) * step)));
+          let sum = 0;
+          for (let k = start; k < end; k++) {
+            if (numChannels === 1) {
+              sum += getChannelSample(ch0, ch1, hasTwoInputChannels, k);
+            } else {
+              const val = chIdx === 0
+                ? (ch0.at(k) ?? 0)
+                : (hasTwoInputChannels ? (ch1.at(k) ?? ch0.at(k) ?? 0) : (ch0.at(k) ?? 0));
+              sum += val;
+            }
+          }
+          const avg = (sum / (end - start)) * gain;
+          return Math.max(-32768, Math.min(32767, Math.round(avg * 32767)));
+        };
+
+        const predictors = new Array(numChannels).fill(0).map((_, c) => getSampleForChannel(c, 0));
+        const stepIndices = new Array(numChannels).fill(0);
+        let samplePos = 0;
+        let outOff = 48;
+
+        for (let b = 0; b < numBlocks; b++) {
+          for (let c = 0; c < numChannels; c++) {
+            predictors[c] = getSampleForChannel(c, samplePos);
+            view.setInt16(outOff, predictors[c], true);
+            view.setUint8(outOff + 2, stepIndices[c]);
+            view.setUint8(outOff + 3, 0);
+            outOff += 4;
+          }
+          samplePos++;
+
+          for (let c = 0; c < numChannels; c++) {
+            for (let i = 0; i < 252; i++) {
+              let byte = 0;
+              for (let nib = 0; nib < 2; nib++) {
+                const s = getSampleForChannel(c, samplePos + i * 2 + nib);
+                let diff = s - predictors[c];
+                let code = diff < 0 ? 8 : 0;
+                if (diff < 0) diff = -diff;
+                let st = stepTable.at(stepIndices[c]);
+                let delta = st >> 3;
+                if (diff >= st) { code |= 4; diff -= st; delta += st; }
+                st >>= 1;
+                if (diff >= st) { code |= 2; diff -= st; delta += st; }
+                st >>= 1;
+                if (diff >= st) { code |= 1; delta += st; }
+                predictors[c] += (code & 8) ? -delta : delta;
+                predictors[c] = Math.max(-32768, Math.min(32767, predictors[c]));
+                stepIndices[c] = Math.max(0, Math.min(88, stepIndices[c] + idxTable.at(code)));
+                byte |= (code & 0x0f) << (nib * 4);
+              }
+              view.setUint8(outOff++, byte);
+            }
+          }
+          samplePos += 504;
+        }
+        return new Blob([buffer], { type: "audio/wav" });
+      }
+
+      function buildResampledAudioBuffer(channels, srcRate, targetRate, numChannels, startSec, endSec) {
+        const ch0 = channels.at(0);
+        const hasTwoInputChannels = channels.length > 1;
+        const ch1 = hasTwoInputChannels ? channels.at(1) : ch0;
+
+        const startSample = Math.max(0, Math.floor(startSec * srcRate));
+        const endSample = Math.min(ch0.length, Math.floor(endSec * srcRate));
+        const sliceSamples = Math.max(1, endSample - startSample);
+        const sliceDuration = sliceSamples / srcRate;
+        const outLen = Math.max(1, Math.round(sliceDuration * targetRate));
+
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        const tempCtx = new AudioCtx();
+        const outBuf = tempCtx.createBuffer(numChannels, outLen, targetRate);
+        tempCtx.close().catch(() => {});
+
+        const gain = getGainMultiplier();
+        const ratio = sliceSamples / outLen;
+
+        for (let c = 0; c < numChannels; c++) {
+          const dst = outBuf.getChannelData(c);
+          for (let i = 0; i < outLen; i++) {
+            const srcIdx = Math.min(endSample - 1, startSample + Math.floor(i * ratio));
+            let sampleVal;
+            if (numChannels === 1) {
+              sampleVal = getChannelSample(ch0, ch1, hasTwoInputChannels, srcIdx);
+            } else {
+              sampleVal = c === 0
+                ? (ch0.at(srcIdx) ?? 0)
+                : (hasTwoInputChannels ? (ch1.at(srcIdx) ?? ch0.at(srcIdx) ?? 0) : (ch0.at(srcIdx) ?? 0));
+            }
+            dst[i] = Math.max(-1, Math.min(1, sampleVal * gain));
+          }
+        }
+        return outBuf;
+      }
+
+      function pickOpusMimeType() {
+        if (typeof MediaRecorder === "undefined" || typeof MediaRecorder.isTypeSupported !== "function") {
+          return null;
+        }
+        const candidates = [
+          "audio/ogg;codecs=opus",
+          "audio/ogg",
+          "audio/webm;codecs=opus",
+          "audio/webm"
+        ];
+        for (const mime of candidates) {
+          if (MediaRecorder.isTypeSupported(mime)) return mime;
+        }
+        return null;
+      }
+
+      async function encodeOpusBlob(channels, srcRate, targetRate, numChannels, startSec, endSec) {
+        const mimeType = pickOpusMimeType();
+        if (!mimeType) {
+          throw new Error("This browser does not support MediaRecorder Opus encoding.");
+        }
+
+        const outBuf = buildResampledAudioBuffer(channels, srcRate, targetRate, numChannels, startSec, endSec);
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        const playCtx = new AudioCtx({ sampleRate: outBuf.sampleRate });
+        if (playCtx.state === "suspended") await playCtx.resume();
+
+        const srcNode = playCtx.createBufferSource();
+        srcNode.buffer = outBuf;
+
+        const destNode = playCtx.createMediaStreamDestination();
+        if (destNode.stream.getAudioTracks().length > 0 && typeof destNode.stream.getAudioTracks()[0].applyConstraints === "function") {
+          try {
+            await destNode.stream.getAudioTracks()[0].applyConstraints({ channelCount: numChannels });
+          } catch {}
+        }
+
+        srcNode.connect(destNode);
+
+        const recorder = new MediaRecorder(destNode.stream, { mimeType });
+        const chunks = [];
+
+        const blobPromise = new Promise((resolve, reject) => {
+          recorder.ondataavailable = (ev) => {
+            if (ev.data && ev.data.size > 0) chunks.push(ev.data);
+          };
+          recorder.onerror = (ev) => {
+            reject(ev.error || new Error("Opus encoding failed."));
+          };
+          recorder.onstop = () => {
+            const baseMime = mimeType.startsWith("audio/ogg") ? "audio/ogg" : mimeType.split(";")[0];
+            resolve(new Blob(chunks, { type: baseMime }));
+          };
+        });
+
+        recorder.start(100);
+        srcNode.start();
+
+        await new Promise((resolve) => {
+          srcNode.onended = () => {
+            setTimeout(() => {
+              if (recorder.state !== "inactive") recorder.stop();
+              resolve();
+            }, 120);
+          };
+        });
+
+        const blob = await blobPromise;
+        playCtx.close().catch(() => {});
+        return { blob, mimeType };
+      }
+
+      async function rebuildOutputFromCache() {
+        if (!lastRawChannels) return;
+        const jobId = ++encodeJobId;
+        const codec = codecSelect.value;
+        const rate = Number(rateSelect.value);
+        const bits = Number(bitsSelect.value);
+        const numChannels = Number(channelsSelect.value) === 2 ? 2 : 1;
+        const db = Number(gainSlider.value) || 0;
+        const dur = (trimEnd - trimStart).toFixed(2);
+        const dbStr = db === 0 ? "0 dB" : (db > 0 ? "+" + db + " dB" : db + " dB");
+        const chLabel = numChannels === 2 ? "stereo" : "mono";
+
+        convertBtn.disabled = true;
+        previewBtn.disabled = true;
+        copyBtn.disabled = true;
+
+        try {
+          let formatLabel = "";
+          if (codec === "ogg-opus") {
+            setStatus("Encoding OGG Opus...");
+            const opusResult = await encodeOpusBlob(lastRawChannels, lastSrcRate, rate, numChannels, trimStart, trimEnd);
+            if (jobId !== encodeJobId) return;
+            currentBlob = opusResult.blob;
+            formatLabel = opusResult.mimeType.includes("webm") ? "WebM/OGG Opus" : "OGG Opus";
+          } else {
+            currentBlob = bits === 4
+              ? encodeImaAdpcmWav(lastRawChannels, lastSrcRate, rate, numChannels, trimStart, trimEnd)
+              : encodePcmWav(lastRawChannels, lastSrcRate, rate, bits, numChannels, trimStart, trimEnd);
+            formatLabel = bits + "-bit " + (bits === 4 ? "ADPCM" : "PCM") + " WAV";
+          }
+
+          const reader = new FileReader();
+          reader.onload = () => {
+            if (jobId !== encodeJobId) return;
+            cachedDataUrl = reader.result;
+            refreshTextarea();
+            previewBtn.disabled = false;
+            copyBtn.disabled = false;
+            convertBtn.disabled = false;
+            setStatus(
+              "Ready (" + dur + "s, " + dbStr + "): " + rate + " Hz, " + formatLabel + " " + chLabel + " " +
+              "(" + (currentBlob.size / 1024).toFixed(1) + " KB, " + outputEl.value.length.toLocaleString() + " chars).",
+              "ok"
+            );
+          };
+          reader.readAsDataURL(currentBlob);
+        } catch (err) {
+          if (jobId !== encodeJobId) return;
+          convertBtn.disabled = false;
+          setStatus("Error: " + (err.message || err), "err");
+        }
+      }
+
+      async function captureVideoAudioFallback(file, audioCtx) {
+        setStatus("Capturing MP4 audio stream in real time...");
+        const url = URL.createObjectURL(file);
+        const video = document.createElement("video");
+        video.src = url;
+        video.playsInline = true;
+        video.muted = false;
+        video.volume = 1.0;
+        video.style.cssText = "position:fixed;width:1px;height:1px;opacity:0.01;pointer-events:none;";
+        document.body.appendChild(video);
+
+        try {
+          await new Promise((res, rej) => {
+            video.onloadedmetadata = res;
+            video.onerror = () => rej(new Error("Could not load MP4 stream."));
+          });
+
+          const source = audioCtx.createMediaElementSource(video);
+          const processor = audioCtx.createScriptProcessor(4096, 2, 2);
+          const leftChunks = [];
+          const rightChunks = [];
+          let detectedChannels = 1;
+
+          processor.onaudioprocess = (e) => {
+            if (video.paused || video.ended) return;
+            const inputChCount = e.inputBuffer.numberOfChannels;
+            if (inputChCount > detectedChannels) detectedChannels = inputChCount;
+            const ch0Data = e.inputBuffer.getChannelData(0);
+            const ch1Data = inputChCount > 1 ? e.inputBuffer.getChannelData(1) : ch0Data;
+            leftChunks.push(new Float32Array(ch0Data));
+            rightChunks.push(new Float32Array(ch1Data));
+          };
+
+          source.connect(processor);
+          processor.connect(audioCtx.destination);
+          await video.play();
+          await new Promise((res) => {
+            video.onended = res;
+            setTimeout(res, (video.duration || 10) * 1000 + 500);
+          });
+
+          processor.disconnect();
+          source.disconnect();
+
+          const totalLen = leftChunks.reduce((sum, c) => sum + c.length, 0);
+          if (totalLen === 0) {
+            throw new Error("0 audio frames captured from MP4.");
+          }
+
+          const left = new Float32Array(totalLen);
+          let pos = 0;
+          for (let i = 0; i < leftChunks.length; i++) {
+            left.set(leftChunks.at(i), pos);
+            pos += leftChunks.at(i).length;
+          }
+
+          if (detectedChannels > 1) {
+            const right = new Float32Array(totalLen);
+            pos = 0;
+            for (let i = 0; i < rightChunks.length; i++) {
+              right.set(rightChunks.at(i), pos);
+              pos += rightChunks.at(i).length;
+            }
+            lastRawChannels = [left, right];
+          } else {
+            lastRawChannels = [left];
+          }
+          lastSrcRate = audioCtx.sampleRate;
+        } finally {
+          video.pause();
+          video.remove();
+          URL.revokeObjectURL(url);
+        }
+      }
+
+      function drawWaveform() {
+        if (!lastRawChannels || !totalDuration) return;
+        const width = canvas.width;
+        const height = canvas.height;
+        const ch0 = lastRawChannels.at(0);
+        const step = Math.max(1, Math.ceil(ch0.length / width));
+        const amp = height / 2;
+        const gain = getGainMultiplier();
+
+        ctx.clearRect(0, 0, width, height);
+
+        for (let i = 0; i < width; i++) {
+          let min = 1.0;
+          let max = -1.0;
+          let clipped = false;
+          for (let j = 0; j < step; j++) {
+            const rawVal = ch0[i * step + j];
+            if (rawVal !== undefined) {
+              const scaled = rawVal * gain;
+              if (scaled > 1.0 || scaled < -1.0) clipped = true;
+              const clamped = Math.max(-1.0, Math.min(1.0, scaled));
+              if (clamped < min) min = clamped;
+              if (clamped > max) max = clamped;
+            }
+          }
+          ctx.fillStyle = clipped ? "#f85149" : "#3b82f6";
+          ctx.fillRect(i, (1 + min) * amp, 1, Math.max(1, (max - min) * amp));
+        }
+
+        const startX = (trimStart / totalDuration) * width;
+        const endX = (trimEnd / totalDuration) * width;
+        ctx.fillStyle = "rgba(8, 12, 19, 0.72)";
+        ctx.fillRect(0, 0, startX, height);
+        ctx.fillRect(endX, 0, width - endX, height);
+
+        ctx.strokeStyle = "#34d399";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(startX, 0);
+        ctx.lineTo(startX, height);
+        ctx.moveTo(endX, 0);
+        ctx.lineTo(endX, height);
+        ctx.stroke();
+
+        if (playheadSec !== null) {
+          const playX = (playheadSec / totalDuration) * width;
+          ctx.strokeStyle = "#f85149";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(playX, 0);
+          ctx.lineTo(playX, height);
+          ctx.stroke();
+        }
+      }
+
+      function syncTrimInputs() {
+        trimStartInput.value = trimStart.toFixed(2);
+        trimEndInput.value = trimEnd.toFixed(2);
+        trimStartInput.max = totalDuration.toFixed(2);
+        trimEndInput.max = totalDuration.toFixed(2);
+        trimInfoEl.textContent = (trimEnd - trimStart).toFixed(2) + "s / " + totalDuration.toFixed(2) + "s";
+      }
+
+      function updateGainDisplay() {
+        const db = Number(gainSlider.value) || 0;
+        gainLabel.textContent = db === 0 ? "0 dB" : (db > 0 ? "+" + db + " dB" : db + " dB");
+        drawWaveform();
+      }
+
+      function stopPreviewPlayback() {
+        if (playAnimFrame) {
+          cancelAnimationFrame(playAnimFrame);
+          playAnimFrame = null;
+        }
+        if (activePlayCtx) {
+          activePlayCtx.close().catch(() => {});
+          activePlayCtx = null;
+        }
+        playheadSec = null;
+        drawWaveform();
+      }
+
+      async function playCurrentOutput() {
+        if (!currentBlob) return;
+        stopPreviewPlayback();
+        try {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          const ctx = new AudioCtx();
+          activePlayCtx = ctx;
+          if (ctx.state === "suspended") await ctx.resume();
+          const buf = await currentBlob.arrayBuffer();
+          const audioBuf = await ctx.decodeAudioData(buf);
+          const src = ctx.createBufferSource();
+          src.buffer = audioBuf;
+          src.connect(ctx.destination);
+          const startedAt = ctx.currentTime;
+          const clipStart = trimStart;
+          const clipDur = audioBuf.duration;
+          const updateCursor = () => {
+            if (!activePlayCtx) return;
+            const elapsed = ctx.currentTime - startedAt;
+            if (elapsed <= clipDur) {
+              playheadSec = Math.min(trimEnd, clipStart + elapsed);
+              drawWaveform();
+              playAnimFrame = requestAnimationFrame(updateCursor);
+            }
+          };
+          src.onended = () => {
+            stopPreviewPlayback();
+          };
+          src.start();
+          updateCursor();
+          setStatus("Playing (" + audioBuf.duration.toFixed(2) + "s).", "ok");
+        } catch (err) {
+          stopPreviewPlayback();
+          setStatus("Preview error: " + (err.message || err), "err");
+        }
+      }
+
+      function getCanvasX(clientX) {
+        const rect = canvas.getBoundingClientRect();
+        return Math.max(0, Math.min(canvas.width, (clientX - rect.left) * (canvas.width / rect.width)));
+      }
+
+      canvas.addEventListener("pointerdown", (e) => {
+        if (!lastRawChannels || !totalDuration) return;
+        stopPreviewPlayback();
+        isDragging = true;
+        canvas.setPointerCapture(e.pointerId);
+        dragStartX = getCanvasX(e.clientX);
+      });
+
+      canvas.addEventListener("pointermove", (e) => {
+        if (!isDragging || !lastRawChannels) return;
+        const curX = getCanvasX(e.clientX);
+        const minX = Math.min(dragStartX, curX);
+        const maxX = Math.max(dragStartX, curX);
+        trimStart = (minX / canvas.width) * totalDuration;
+        trimEnd = (maxX / canvas.width) * totalDuration;
+        syncTrimInputs();
+        drawWaveform();
+      });
+
+      canvas.addEventListener("pointerup", (e) => {
+        if (!isDragging) return;
+        isDragging = false;
+        canvas.releasePointerCapture(e.pointerId);
+        if (trimEnd - trimStart < 0.05) {
+          trimStart = 0;
+          trimEnd = totalDuration;
+          syncTrimInputs();
+          drawWaveform();
+        }
+        rebuildOutputFromCache();
+      });
+
+      trimStartInput.addEventListener("change", () => {
+        if (!lastRawChannels) return;
+        stopPreviewPlayback();
+        trimStart = Math.max(0, Math.min(parseFloat(trimStartInput.value) || 0, trimEnd - 0.05));
+        syncTrimInputs();
+        drawWaveform();
+        rebuildOutputFromCache();
+      });
+
+      trimEndInput.addEventListener("change", () => {
+        if (!lastRawChannels) return;
+        stopPreviewPlayback();
+        trimEnd = Math.min(totalDuration, Math.max(parseFloat(trimEndInput.value) || 0, trimStart + 0.05));
+        syncTrimInputs();
+        drawWaveform();
+        rebuildOutputFromCache();
+      });
+
+      resetTrimBtn.addEventListener("click", () => {
+        if (!lastRawChannels) return;
+        stopPreviewPlayback();
+        trimStart = 0;
+        trimEnd = totalDuration;
+        syncTrimInputs();
+        drawWaveform();
+        rebuildOutputFromCache();
+      });
+
+      gainSlider.addEventListener("input", updateGainDisplay);
+      gainSlider.addEventListener("change", () => {
+        stopPreviewPlayback();
+        rebuildOutputFromCache();
+      });
+
+      resetGainBtn.addEventListener("click", () => {
+        gainSlider.value = "0";
+        updateGainDisplay();
+        stopPreviewPlayback();
+        rebuildOutputFromCache();
+      });
+
+      playTrimBtn.addEventListener("click", playCurrentOutput);
+      stopTrimBtn.addEventListener("click", stopPreviewPlayback);
+
+      fileInput.addEventListener("change", () => {
+        const file = fileInput.files.item(0);
+        convertBtn.disabled = !file;
+        lastRawChannels = null;
+        stopPreviewPlayback();
+        previewPanel.classList.remove("visible");
+        previewBtn.textContent = "Preview Output";
+        if (file) setStatus('Loaded "' + file.name + '" (' + (file.size / 1024).toFixed(1) + ' KB).');
+      });
+
+      fmtRadios.forEach((r) => r.addEventListener("change", refreshTextarea));
+      codecSelect.addEventListener("change", () => {
+        updateCodecUiState();
+        stopPreviewPlayback();
+        rebuildOutputFromCache();
+      });
+      rateSelect.addEventListener("change", () => { stopPreviewPlayback(); rebuildOutputFromCache(); });
+      bitsSelect.addEventListener("change", () => { stopPreviewPlayback(); rebuildOutputFromCache(); });
+      channelsSelect.addEventListener("change", () => { stopPreviewPlayback(); rebuildOutputFromCache(); });
+
+      convertBtn.addEventListener("click", async () => {
+        const file = fileInput.files.item(0);
+        if (!file) return;
+        stopPreviewPlayback();
+        convertBtn.disabled = true;
+        previewBtn.disabled = true;
+        copyBtn.disabled = true;
+        setStatus("Decoding...");
+
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        const audioCtx = new AudioCtx();
+        if (audioCtx.state === "suspended") await audioCtx.resume();
+
+        try {
+          try {
+            const arrayBuffer = await file.arrayBuffer();
+            const decoded = await audioCtx.decodeAudioData(arrayBuffer);
+            const channels = [];
+            for (let c = 0; c < decoded.numberOfChannels; c++) {
+              channels.push(new Float32Array(decoded.getChannelData(c)));
+            }
+            lastRawChannels = channels;
+            lastSrcRate = decoded.sampleRate;
+          } catch {
+            await captureVideoAudioFallback(file, audioCtx);
+          }
+
+          totalDuration = lastRawChannels.at(0).length / lastSrcRate;
+          trimStart = 0;
+          trimEnd = totalDuration;
+          syncTrimInputs();
+          drawWaveform();
+          await rebuildOutputFromCache();
+        } catch (err) {
+          convertBtn.disabled = false;
+          setStatus("Error: " + (err.message || err), "err");
+        } finally {
+          audioCtx.close().catch(() => {});
+        }
+      });
+
+      previewBtn.addEventListener("click", () => {
+        if (!currentBlob) return;
+        const isVisible = previewPanel.classList.toggle("visible");
+        if (isVisible) {
+          previewBtn.textContent = "Hide Preview";
+          drawWaveform();
+          playCurrentOutput();
+        } else {
+          previewBtn.textContent = "Preview Output";
+          stopPreviewPlayback();
+        }
+      });
+
+      copyBtn.addEventListener("click", async () => {
+        if (!outputEl.value) return;
+        try {
+          await navigator.clipboard.writeText(outputEl.value);
+          setStatus("Copied Base64 to clipboard!", "ok");
+        } catch {
+          outputEl.select();
+          document.execCommand("copy");
+          setStatus("Copied Base64 to clipboard!", "ok");
+        }
+      });
+
+      resetBtn.addEventListener("click", () => {
+        encodeJobId++;
+        stopPreviewPlayback();
+        fileInput.value = "";
+        previewPanel.classList.remove("visible");
+        previewBtn.textContent = "Preview Output";
+        currentBlob = null;
+        cachedDataUrl = "";
+        lastRawChannels = null;
+        totalDuration = 0;
+        trimStart = 0;
+        trimEnd = 0;
+        outputEl.value = "";
+        gainSlider.value = "0";
+        gainLabel.textContent = "0 dB";
+        codecSelect.value = "wav";
+        rateSelect.value = "3000";
+        bitsSelect.value = "8";
+        channelsSelect.value = "1";
+        updateCodecUiState();
+        convertBtn.disabled = true;
+        previewBtn.disabled = true;
+        copyBtn.disabled = true;
+        setStatus("Reset. Select an audio or MP4 file (mono or stereo).");
+      });
+
+      window.loadRecordedAudioBufferIntoBase64 = async function(audioBuffer) {
+        stopPreviewPlayback();
+        fileInput.value = "";
+        const channels = [];
+        for (let c = 0; c < audioBuffer.numberOfChannels; c++) {
+          channels.push(new Float32Array(audioBuffer.getChannelData(c)));
+        }
+        lastRawChannels = channels;
+        lastSrcRate = audioBuffer.sampleRate;
+        totalDuration = audioBuffer.duration;
+        trimStart = 0;
+        trimEnd = totalDuration;
+        syncTrimInputs();
+        drawWaveform();
+        await rebuildOutputFromCache();
+      };
+
+      updateCodecUiState();
+    })();
+  </script>
+
+  <!-- ==================== SCRIPT 2: M4A RECORDER ==================== -->
+  <script>
+    (() => {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      const OfflineCtx = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+      let ctx = null, ctxRate = 0, stream = null, recorder = null, chunks = [];
+      let rawM4aBlob = null, rawRate = 96000, rawBps = 320000;
+      let buffer = null, duration = 0, source = null, playRaf = 0, playStartAt = 0, playLen = 0, playOffset = 0;
+      let drag = null, wakeEnabled = false, wakeSentinel = null, isExporting = false;
+
+      const $ = id => document.getElementById("rec_" + id);
+      const canvas = $("wave"), g = canvas.getContext("2d");
+
+      function ensureCtx(desiredRate) {
+        const target = Number(desiredRate) || Number($("rateSel").value) || 96000;
+        if (!ctx || ctxRate !== target) {
+          if (ctx) { try { ctx.close(); } catch {} }
+          try {
+            ctx = new AudioCtx({ sampleRate: target });
+          } catch {
+            ctx = new AudioCtx();
+          }
+          ctxRate = ctx.sampleRate;
+        }
+        if (ctx.state === "suspended") ctx.resume();
+        return ctx;
+      }
+
+      function setStatus(text, state = "") {
+        $("status").textContent = text;
+        $("dot").className = "dot" + (state ? " " + state : "");
+      }
+
+      function renderAsciiProgress(pct, label = "Exporting") {
+        const clamped = Math.max(0, Math.min(100, Math.floor(pct)));
+        const bars = "|".repeat(clamped);
+        const spaces = " ".repeat(100 - clamped);
+        $("asciiBox").classList.add("active");
+        $("asciiBox").textContent = `${label}: ${clamped}%\n[${bars}${spaces}]`;
+        setStatus(`Saving ${clamped}%`, "rec");
+      }
+
+      function hideAsciiProgress() {
+        $("asciiBox").classList.remove("active");
+        $("asciiBox").textContent = "";
+      }
+
+      function pickMp4Mime() {
+        if (typeof MediaRecorder === "undefined") return "";
+        return ["audio/mp4;codecs=mp4a.40.2", "audio/mp4"].find(t => MediaRecorder.isTypeSupported(t)) || "";
+      }
+
+      function syncCodecNote() {
+        const m = pickMp4Mime();
+        $("codecNote").textContent = m ? `M4A supported (${m})` : "M4A unsupported in this browser";
+      }
+
+      function isTrimmed() {
+        if (!duration) return false;
+        const s = Number($("startInp").value) || 0;
+        const e = Number($("endInp").value) || duration;
+        return s > 0.05 || (duration - e) > 0.05;
+      }
+
+      function updateSaveButtonLabel() {
+        if (!rawM4aBlob) {
+          $("saveBtn").textContent = "Save .m4a";
+          return;
+        }
+        $("saveBtn").textContent = isTrimmed() ? "Save Trimmed .m4a" : "Save .m4a (Instant)";
+      }
+
+      function triggerDownload(blob, filename) {
+        const mb = (blob.size / (1024 * 1024)).toFixed(2);
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = filename;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 4000);
+        return mb;
+      }
+
+      function syncWakeUI() {
+        $("wakeBtn").setAttribute("aria-pressed", String(wakeEnabled));
+        $("wakeBtn").textContent = wakeEnabled ? "Keep Awake: On" : "Keep Awake: Off";
+        $("wakeSq").classList.toggle("active", wakeEnabled);
+      }
+
+      async function acquireOsWakeLock() {
+        if (!("wakeLock" in navigator) || wakeSentinel) return Boolean(wakeSentinel);
+        try {
+          wakeSentinel = await navigator.wakeLock.request("screen");
+          wakeSentinel.addEventListener("release", () => { wakeSentinel = null; });
+          return true;
+        } catch {
+          return false;
+        }
+      }
+
+      async function releaseOsWakeLock() {
+        if (wakeSentinel) {
+          try { await wakeSentinel.release(); } catch {}
+          wakeSentinel = null;
+        }
+      }
+
+      async function toggleWakeLock() {
+        if (!wakeEnabled) {
+          wakeEnabled = true;
+          const locked = await acquireOsWakeLock();
+          syncWakeUI();
+          if (!isExporting) setStatus(locked ? "Keep Awake enabled" : "Keep Awake on (no OS lock)", "ok");
+        } else {
+          wakeEnabled = false;
+          if (!isExporting) await releaseOsWakeLock();
+          syncWakeUI();
+          if (!isExporting) setStatus("Keep Awake off");
+        }
+      }
+
+      document.addEventListener("visibilitychange", async () => {
+        if ((wakeEnabled || isExporting) && document.visibilityState === "visible" && !wakeSentinel) {
+          await acquireOsWakeLock();
+        }
+      });
+
+      function range() {
+        if (!duration) {
+          $("rangeText").textContent = "0.00s / 0.00s · Est: 0.00 MB";
+          return;
+        }
+        const s = Math.max(0, Math.min(duration, Number($("startInp").value) || 0));
+        const e = Math.max(s, Math.min(duration, Number($("endInp").value) || duration));
+        $("startInp").value = s.toFixed(2);
+        $("endInp").value = e.toFixed(2);
+        const trimSec = e - s;
+        const bps = Number($("bitrateSel").value) || 320000;
+        const estMb = isTrimmed()
+          ? (bps * trimSec) / 8 / (1024 * 1024)
+          : (rawM4aBlob ? rawM4aBlob.size / (1024 * 1024) : 0);
+        $("rangeText").textContent = `Range: ${s.toFixed(2)}s – ${e.toFixed(2)}s (${trimSec.toFixed(2)}s) / ${duration.toFixed(2)}s · Size: ${estMb.toFixed(2)} MB`;
+        updateSaveButtonLabel();
+        return [s, e];
+      }
+
+      function draw(playheadSec = null) {
+        const w = canvas.width, h = canvas.height;
+        g.fillStyle = "#080c13";
+        g.fillRect(0, 0, w, h);
+        g.strokeStyle = "rgba(148,163,184,0.16)";
+        g.beginPath(); g.moveTo(0, h / 2); g.lineTo(w, h / 2); g.stroke();
+        if (!buffer || !duration) return range();
+        const [s, e] = range();
+        const x1 = (s / duration) * w, x2 = (e / duration) * w;
+        g.fillStyle = "rgba(56,189,248,0.12)";
+        g.fillRect(x1, 0, Math.max(0, x2 - x1), h);
+        g.fillStyle = "rgba(2,6,23,0.65)";
+        g.fillRect(0, 0, x1, h);
+        g.fillRect(x2, 0, w - x2, h);
+        const data = buffer.getChannelData(0);
+        const step = Math.max(1, Math.floor(data.length / w));
+        const mid = h / 2;
+        const grad = g.createLinearGradient(0, 0, w, 0);
+        grad.addColorStop(0, "#38bdf8");
+        grad.addColorStop(1, "#818cf8");
+        g.strokeStyle = grad;
+        g.lineWidth = 1.5;
+        g.beginPath();
+        for (let x = 0; x < w; x++) {
+          let min = 1, max = -1, base = x * step;
+          for (let i = 0; i < step; i++) {
+            const v = data[base + i] || 0;
+            if (v < min) min = v;
+            if (v > max) max = v;
+          }
+          g.moveTo(x, mid + min * mid * 0.92);
+          g.lineTo(x, mid + max * mid * 0.92);
+        }
+        g.stroke();
+        g.fillStyle = "#38bdf8"; g.fillRect(x1 - 2, 0, 4, h);
+        g.fillStyle = "#818cf8"; g.fillRect(x2 - 2, 0, 4, h);
+        if (playheadSec !== null) {
+          const px = (Math.max(0, Math.min(duration, playheadSec)) / duration) * w;
+          g.fillStyle = "#f8fafc";
+          g.fillRect(px - 1, 0, 2, h);
+        }
+      }
+
+      function stopPreview() {
+        cancelAnimationFrame(playRaf);
+        if (source) { try { source.stop(); } catch {} source = null; }
+        $("stopPlayBtn").disabled = true;
+        draw();
+      }
+
+      async function sliceAndResample(s, e, targetRate) {
+        const trimSec = Math.max(0.05, e - s);
+        const frames = Math.max(1, Math.ceil(trimSec * targetRate));
+        if (!OfflineCtx) {
+          const c = ensureCtx(targetRate), sr = buffer.sampleRate;
+          const a = Math.max(0, Math.floor(s * sr)), b = Math.min(buffer.length, Math.floor(e * sr));
+          const out = c.createBuffer(buffer.numberOfChannels, Math.max(1, b - a), sr);
+          for (let ch = 0; ch < buffer.numberOfChannels; ch++) out.copyToChannel(buffer.getChannelData(ch).subarray(a, b), ch);
+          return out;
+        }
+        let off;
+        try {
+          off = new OfflineCtx(buffer.numberOfChannels, frames, targetRate);
+        } catch {
+          off = new OfflineCtx(buffer.numberOfChannels, Math.max(1, Math.ceil(trimSec * buffer.sampleRate)), buffer.sampleRate);
+        }
+        const src = off.createBufferSource();
+        src.buffer = buffer;
+        src.connect(off.destination);
+        src.start(0, s, trimSec);
+        return off.startRendering();
+      }
+
+      function xToSec(clientX) {
+        const r = canvas.getBoundingClientRect();
+        return Math.max(0, Math.min(1, (clientX - r.left) / r.width)) * duration;
+      }
+
+      canvas.onpointerdown = e => {
+        if (!buffer || isExporting) return;
+        stopPreview();
+        canvas.setPointerCapture(e.pointerId);
+        const t = xToSec(e.clientX), s = Number($("startInp").value) || 0, eSec = Number($("endInp").value) || duration;
+        drag = Math.abs(t - s) <= Math.abs(t - eSec) ? "start" : "end";
+        if (drag === "start") $("startInp").value = Math.min(t, eSec).toFixed(2);
+        else $("endInp").value = Math.max(t, s).toFixed(2);
+        draw();
+      };
+
+      canvas.onpointermove = e => {
+        if (!drag || !buffer || isExporting) return;
+        const t = xToSec(e.clientX), s = Number($("startInp").value) || 0, eSec = Number($("endInp").value) || duration;
+        if (drag === "start") $("startInp").value = Math.max(0, Math.min(t, eSec - 0.05)).toFixed(2);
+        else $("endInp").value = Math.min(duration, Math.max(t, s + 0.05)).toFixed(2);
+        draw();
+      };
+
+      canvas.onpointerup = canvas.onpointercancel = () => { drag = null; };
+      $("wakeBtn").onclick = toggleWakeLock;
+
+      $("capBtn").onclick = async () => {
+        const mp4Mime = pickMp4Mime();
+        if (!mp4Mime) return setStatus("Strict M4A unsupported here");
+        if (!navigator.mediaDevices?.getDisplayMedia) return setStatus("Capture unsupported");
+
+        stopPreview();
+        hideAsciiProgress();
+        rawM4aBlob = null;
+        buffer = null;
+        duration = 0;
+        $("sendB64Btn").disabled = true;
+        draw();
+
+        const desiredRate = Number($("rateSel").value) || 96000;
+        const bps = Number($("bitrateSel").value) || 320000;
+        const c = ensureCtx(desiredRate);
+
+        try {
+          stream = await navigator.mediaDevices.getDisplayMedia({
+            video: true,
+            audio: {
+              sampleRate: desiredRate,
+              channelCount: 2,
+              echoCancellation: false,
+              noiseSuppression: false,
+              autoGainControl: false
+            }
+          });
+        } catch {
+          return setStatus("Cancelled");
+        }
+
+        const audioTracks = stream.getAudioTracks();
+        if (!audioTracks.length) {
+          stream.getTracks().forEach(t => t.stop());
+          return setStatus("No audio shared");
+        }
+        stream.getVideoTracks().forEach(t => t.stop());
+
+        const rawStream = new MediaStream(audioTracks);
+        const micSrc = c.createMediaStreamSource(rawStream);
+        const recordDest = c.createMediaStreamDestination();
+        micSrc.connect(recordDest);
+
+        rawRate = c.sampleRate;
+        rawBps = bps;
+        chunks = [];
+
+        try {
+          recorder = new MediaRecorder(recordDest.stream, {
+            mimeType: mp4Mime,
+            audioBitsPerSecond: bps
+          });
+        } catch {
+          recorder = new MediaRecorder(recordDest.stream, { mimeType: mp4Mime });
+        }
+
+        recorder.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
+        recorder.onstop = async () => {
+          try { micSrc.disconnect(); } catch {}
+          stream?.getTracks().forEach(t => t.stop());
+          stream = null;
+          $("stopBtn").disabled = true;
+          $("capBtn").disabled = false;
+
+          rawM4aBlob = new Blob(chunks, { type: "audio/mp4" });
+          if (!rawM4aBlob.size) return setStatus("Empty capture");
+
+          $("saveBtn").disabled = false;
+          updateSaveButtonLabel();
+
+          if ($("autoSaveChk").checked) {
+            const mb = triggerDownload(rawM4aBlob, `recording-${rawRate}Hz-${Math.round(rawBps / 1000)}k-${Date.now()}.m4a`);
+            $("sizeNote").textContent = `Auto-saved: ${mb} MB @ ${rawRate} Hz, ${Math.round(rawBps / 1000)}k`;
+            setStatus(`Saved ${mb} MB · Decoding waveform...`, "ok");
+          } else {
+            setStatus("Decoding waveform for preview...", "ok");
+          }
+
+          try {
+            buffer = await c.decodeAudioData(await rawM4aBlob.arrayBuffer());
+            duration = buffer.duration;
+            $("startInp").max = $("endInp").max = duration.toFixed(2);
+            $("startInp").value = "0.00";
+            $("endInp").value = duration.toFixed(2);
+            $("playBtn").disabled = false;
+            $("sendB64Btn").disabled = false;
+            setStatus(`Ready (${duration.toFixed(1)}s @ ${rawRate} Hz)`, "ok");
+            draw();
+          } catch {
+            setStatus("Saved M4A (Waveform preview unavailable)", "ok");
+          }
+        };
+
+        audioTracks[0].onended = () => { if (recorder?.state !== "inactive") recorder.stop(); };
+        recorder.start(1000);
+        $("capBtn").disabled = true;
+        $("stopBtn").disabled = false;
+        $("playBtn").disabled = $("saveBtn").disabled = $("sendB64Btn").disabled = true;
+        setStatus(`Recording .m4a (${rawRate} Hz · ${Math.round(bps / 1000)}k)...`, "rec");
+      };
+
+      $("stopBtn").onclick = () => { if (recorder?.state !== "inactive") recorder.stop(); };
+      $("stopPlayBtn").onclick = stopPreview;
+
+      $("playBtn").onclick = async () => {
+        if (!buffer || isExporting) return;
+        stopPreview();
+        const rate = Number($("rateSel").value) || 96000;
+        const c = ensureCtx(rate), [s, e] = range();
+        const sliced = await sliceAndResample(s, e, rate);
+        source = c.createBufferSource();
+        source.buffer = sliced;
+        source.connect(c.destination);
+        playStartAt = c.currentTime;
+        playLen = sliced.duration;
+        playOffset = s;
+        source.onended = stopPreview;
+        source.start();
+        $("stopPlayBtn").disabled = false;
+
+        const tick = () => {
+          const elapsed = c.currentTime - playStartAt;
+          if (elapsed >= playLen) return stopPreview();
+          draw(playOffset + elapsed);
+          playRaf = requestAnimationFrame(tick);
+        };
+        playRaf = requestAnimationFrame(tick);
+      };
+
+      $("sendB64Btn").onclick = async () => {
+        if (!buffer || isExporting) return;
+        stopPreview();
+        const [s, e] = range();
+        const sliced = await sliceAndResample(s, e, buffer.sampleRate);
+        if (typeof window.loadRecordedAudioBufferIntoBase64 === "function") {
+          await window.loadRecordedAudioBufferIntoBase64(sliced);
+          setStatus(`Sent ${(e - s).toFixed(2)}s clip to Base64 Converter`, "ok");
+        }
+      };
+
+      $("saveBtn").onclick = async () => {
+        if (!rawM4aBlob || isExporting) return;
+        stopPreview();
+
+        if (!isTrimmed()) {
+          const mb = triggerDownload(rawM4aBlob, `recording-${rawRate}Hz-${Math.round(rawBps / 1000)}k-${Date.now()}.m4a`);
+          $("sizeNote").textContent = `Last export: ${mb} MB (Direct @ ${rawRate} Hz, ${Math.round(rawBps / 1000)}k)`;
+          setStatus(`Saved ${mb} MB .m4a instantly`, "ok");
+          return;
+        }
+
+        if (!buffer) return;
+        const mp4Mime = pickMp4Mime();
+        if (!mp4Mime) return setStatus("Strict M4A unsupported here");
+
+        isExporting = true;
+        $("saveBtn").disabled = $("capBtn").disabled = $("playBtn").disabled = $("sendB64Btn").disabled = true;
+        let progressTimer = 0;
+
+        try {
+          await acquireOsWakeLock();
+          renderAsciiProgress(0, "Preparing trim");
+
+          const rate = Number($("rateSel").value) || 96000;
+          const bps = Number($("bitrateSel").value) || 320000;
+          const c = ensureCtx(rate), [s, e] = range();
+          const sliced = await sliceAndResample(s, e, rate);
+          const totalSec = sliced.duration;
+
+          const dest = c.createMediaStreamDestination();
+          const src = c.createBufferSource();
+          src.buffer = sliced;
+          src.playbackRate.value = 1;
+          src.connect(dest);
+
+          let rec;
+          try {
+            rec = new MediaRecorder(dest.stream, { mimeType: mp4Mime, audioBitsPerSecond: bps });
+          } catch {
+            rec = new MediaRecorder(dest.stream, { mimeType: mp4Mime });
+          }
+
+          const parts = [];
+          rec.ondataavailable = ev => { if (ev.data.size) parts.push(ev.data); };
+          const done = new Promise(r => { rec.onstop = r; });
+
+          const exportStartTime = c.currentTime;
+          renderAsciiProgress(0, "Encoding .m4a");
+
+          progressTimer = setInterval(() => {
+            const elapsed = c.currentTime - exportStartTime;
+            const pct = Math.min(99, (elapsed / totalSec) * 100);
+            renderAsciiProgress(pct, "Encoding .m4a");
+          }, 100);
+
+          rec.start(500);
+          src.start();
+          src.onended = () => setTimeout(() => {
+            if (rec.state !== "inactive") rec.stop();
+          }, 200);
+
+          await done;
+          clearInterval(progressTimer);
+          renderAsciiProgress(100, "Encoding .m4a");
+
+          const out = new Blob(parts, { type: "audio/mp4" });
+          const mb = triggerDownload(out, `trimmed-${sliced.sampleRate}Hz-${Math.round(bps / 1000)}k.m4a`);
+          $("sizeNote").textContent = `Last export: ${mb} MB @ ${sliced.sampleRate} Hz, ${Math.round(bps / 1000)}k`;
+          setStatus(`Saved trimmed ${mb} MB .m4a`, "ok");
+          setTimeout(hideAsciiProgress, 2500);
+        } catch (err) {
+          clearInterval(progressTimer);
+          hideAsciiProgress();
+          setStatus("Export interrupted", "");
+        } finally {
+          isExporting = false;
+          if (!wakeEnabled) await releaseOsWakeLock();
+          $("saveBtn").disabled = $("capBtn").disabled = $("playBtn").disabled = $("sendB64Btn").disabled = false;
+        }
+      };
+
+      $("startInp").oninput = $("endInp").oninput = $("bitrateSel").onchange = () => draw();
+      $("rateSel").onchange = () => { if (buffer) draw(); };
+      syncCodecNote();
+      syncWakeUI();
+      draw();
+    })();
+
+</script>
+</body>
+</html>
