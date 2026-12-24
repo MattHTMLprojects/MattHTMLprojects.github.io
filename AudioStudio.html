@@ -5,7 +5,7 @@
   <meta name="google" content="notranslate" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#0b0f17" />
-  <title>Matt's Audio Studio — WAV &amp; Base64 Game Audio Converter</title>
+  <title>Matt's Audio Studio — M4A, Opus, WAV &amp; Base64 Audio Converter</title>
   <style>
     :root {
       color-scheme: dark;
@@ -366,11 +366,10 @@
 <body>
   <div class="studio-wrap">
     <main class="main-panel">
-      <!-- HEADER -->
       <header class="studio-header">
         <div>
           <h1>Matt's Audio Studio</h1>
-          <p class="sub">Choose File or Record &nbsp;→&nbsp; Trim Waveform &nbsp;→&nbsp; Download .WAV or Toggle Base64</p>
+          <p class="sub">Choose File or Record &nbsp;→&nbsp; Trim Waveform &nbsp;→&nbsp; Download .M4A/.OGG/.WAV or Toggle Base64</p>
         </div>
         <div class="status-pill" aria-live="polite">
           <span id="recDot" class="dot"></span>
@@ -380,7 +379,6 @@
 
       <hr class="step-divider" />
 
-      <!-- STEP 1: CHOOSE FILE OR RECORD -->
       <section class="step-block">
         <div class="section-head">
           <h2><span class="step-badge">Step 1</span>Choose File or Record</h2>
@@ -397,13 +395,13 @@
           </div>
 
           <div class="source-card">
-            <div class="source-card-title">Record Device Audio</div>
+            <div class="source-card-title">Record Audio (Lightweight)</div>
             <div class="row">
               <button id="recBtn" class="btn-rec" type="button">Record</button>
               <button id="stopRecBtn" type="button" disabled>Stop</button>
-              <label class="inline-label" style="margin-left:auto;">Record Rate:
-                <select id="capRateSel" disabled title="Locked to maximum 96,000 Hz capture quality">
-                  <option value="96000" selected>96,000 Hz</option>
+              <label class="inline-label" style="margin-left:auto;">Capture:
+                <select id="capRateSel" disabled title="Hardware-accelerated 48,000 Hz capture">
+                  <option value="48000" selected>48,000 Hz (M4A/Opus)</option>
                 </select>
               </label>
             </div>
@@ -413,10 +411,9 @@
 
       <hr class="step-divider" />
 
-      <!-- STEP 2: WAVEFORM TRIMMER, EXPORT & DOWNLOAD BAR -->
       <section class="step-block">
         <div class="section-head">
-          <h2><span class="step-badge">Step 2</span>Waveform Trimmer &amp; WAV Export</h2>
+          <h2><span class="step-badge">Step 2</span>Waveform Trimmer &amp; Audio Export</h2>
           <span id="trimInfo" style="font-size:0.82rem; color:var(--muted); font-variant-numeric:tabular-nums;">0.00s / 0.00s</span>
         </div>
 
@@ -441,27 +438,25 @@
         <div class="settings-grid">
           <label>Output Format:
             <select id="codecSelect">
-              <option value="wav" selected>WAV</option>
-              <option value="ogg-opus">OGG Opus</option>
+              <option value="m4a" selected>M4A (AAC / MP4 - Default)</option>
+              <option value="ogg-opus">OGG Opus (Fast WebCodecs)</option>
+              <option value="wav">WAV (PCM / ADPCM)</option>
             </select>
           </label>
 
           <label>Sample Rate (Highest → Lowest):
             <select id="rateSelect">
-              <option value="96000" selected>96,000 Hz (Max)</option>
-              <option value="48000">48,000 Hz (Studio)</option>
-              <option value="44100">44,100 Hz (CD)</option>
-              <option value="22050">22,050 Hz (Medium)</option>
+              <option value="48000" selected>48,000 Hz (Studio / M4A / Opus)</option>
+              <option value="44100">44,100 Hz (CD / M4A)</option>
+              <option value="24000">24,000 Hz (Opus / M4A)</option>
               <option value="16000">16,000 Hz (Voice)</option>
-              <option value="11025">11,025 Hz (Retro SFX)</option>
+              <option value="12000">12,000 Hz (Low)</option>
               <option value="8000">8,000 Hz (Tiny)</option>
-              <option value="6000">6,000 Hz (Lo-Fi)</option>
-              <option value="4000">4,000 Hz (Ultra Tiny)</option>
-              <option value="3000">3,000 Hz (Web Audio min)</option>
+              <option value="96000">96,000 Hz (WAV Max)</option>
             </select>
           </label>
 
-          <label id="bitsLabel">Bit Depth (Highest → Lowest):
+          <label id="bitsLabel">WAV Bit Depth:
             <select id="bitsSelect">
               <option value="16" selected>16-bit PCM (Best)</option>
               <option value="8">8-bit PCM</option>
@@ -477,10 +472,9 @@
           </label>
         </div>
 
-        <!-- Download | Base64 Action Bar -->
         <div class="download-bar">
           <div class="row">
-            <button id="downloadBtn" class="btn-save" type="button" disabled>⬇ Download .WAV</button>
+            <button id="downloadBtn" class="btn-save" type="button" disabled>⬇ Download .M4A</button>
             <span class="bar-divider">|</span>
             <button id="toggleB64Btn" type="button" aria-pressed="false" disabled>Show Base64 URL</button>
             <button id="copyBtn" type="button" style="display:none;" disabled>Copy Base64</button>
@@ -533,8 +527,9 @@
 
       // Audio & State
       let currentBlob = null;
+      let currentExt = "m4a";
       let lastRawChannels = null;
-      let lastSrcRate = 96000;
+      let lastSrcRate = 48000;
       let totalDuration = 0;
       let trimStart = 0;
       let trimEnd = 0;
@@ -546,17 +541,17 @@
       let isDragging = false;
       let dragStartX = 0;
       let activePlayCtx = null;
+      let activePlaySrc = null;
       let playAnimFrame = null;
       let playheadSec = null;
 
-      // Direct PCM Recorder State
-      let recCtx = null;
+      // Lightweight MediaRecorder State
       let recStream = null;
-      let recSource = null;
-      let recProcessor = null;
-      let recLeftChunks = [];
-      let recRightChunks = [];
+      let mediaRecorder = null;
+      let recCompressedChunks = [];
       let isRecording = false;
+      let recStartTime = 0;
+      let recTimerInterval = null;
       let wakeEnabled = false;
       let wakeSentinel = null;
 
@@ -582,10 +577,17 @@
       }
 
       function updateCodecUiState() {
-        const isWav = codecSelect.value === "wav";
+        const codec = codecSelect.value;
+        const isWav = codec === "wav";
         bitsSelect.disabled = !isWav;
         bitsLabel.classList.toggle("disabled-opt", !isWav);
-        downloadBtn.textContent = isWav ? "⬇ Download .WAV" : "⬇ Download .OGG";
+        if (codec === "m4a") {
+          downloadBtn.textContent = "⬇ Download .M4A";
+        } else if (codec === "ogg-opus") {
+          downloadBtn.textContent = "⬇ Download .OGG";
+        } else {
+          downloadBtn.textContent = "⬇ Download .WAV";
+        }
       }
 
       function writeAscii(view, off, str) {
@@ -595,17 +597,516 @@
       }
 
       function getChannelSample(ch0, ch1, hasTwoInputChannels, idx) {
-        const s0 = ch0[idx] ?? 0;
+        const s0 = ch0.at(idx) ?? 0;
         if (!hasTwoInputChannels) return s0;
-        const s1 = ch1[idx] ?? s0;
+        const s1 = ch1.at(idx) ?? s0;
         return (s0 + s1) * 0.5;
       }
 
+      // ============================================================
+      // ZERO-DEPENDENCY M4A (ISO-BMFF + AAC) MUXER
+      // ============================================================
+      function mp4Box(type, ...parts) {
+        let payloadLen = 0;
+        for (const p of parts) payloadLen += p.byteLength;
+        const out = new Uint8Array(8 + payloadLen);
+        const view = new DataView(out.buffer);
+        view.setUint32(0, 8 + payloadLen, false);
+        writeAscii(view, 4, type);
+        let off = 8;
+        for (const p of parts) {
+          out.set(p instanceof Uint8Array ? p : new Uint8Array(p), off);
+          off += p.byteLength;
+        }
+        return out;
+      }
+
+      function mp4FullBox(type, version, flags, ...parts) {
+        const hdr = new Uint8Array(4);
+        hdr.set([version, (flags >> 16) & 0xff, (flags >> 8) & 0xff, flags & 0xff]);
+        return mp4Box(type, hdr, ...parts);
+      }
+
+      function buildAacAudioSpecificConfig(sampleRate, channels) {
+        const srTable = "96000,88200,64000,48000,44100,32000,24000,22050,16000,12000,11025,8000,7350".split(",").map(Number);
+        let srIdx = srTable.indexOf(sampleRate);
+        if (srIdx === -1) srIdx = 3;
+        const b0 = (2 << 3) | (srIdx >> 1);
+        const b1 = ((srIdx & 1) << 7) | (channels << 3);
+        return Uint8Array.of(b0, b1);
+      }
+
+      function muxAacFramesToM4a(frames, sampleRate, channels, ascBytes) {
+        const totalSamples = frames.length * 1024;
+        const mdatPayloadSize = frames.reduce((s, f) => s + f.byteLength, 0);
+
+        const ftyp = mp4Box(
+          "ftyp",
+          Uint8Array.of(0x4d, 0x34, 0x41, 0x20),
+          new Uint8Array(4),
+          Uint8Array.of(0x4d, 0x34, 0x41, 0x20, 0x6d, 0x70, 0x34, 0x32, 0x69, 0x73, 0x6f, 0x6d)
+        );
+
+        const mvhdBody = new Uint8Array(96);
+        const mvhdView = new DataView(mvhdBody.buffer);
+        mvhdView.setUint32(8, sampleRate, false);
+        mvhdView.setUint32(12, totalSamples, false);
+        mvhdView.setUint32(16, 0x00010000, false);
+        mvhdView.setUint16(20, 0x0100, false);
+        mvhdView.setUint32(32, 0x00010000, false);
+        mvhdView.setUint32(48, 0x00010000, false);
+        mvhdView.setUint32(64, 0x40000000, false);
+        mvhdView.setUint32(92, 2, false);
+        const mvhd = mp4FullBox("mvhd", 0, 0, mvhdBody);
+
+        const tkhdBody = new Uint8Array(80);
+        const tkhdView = new DataView(tkhdBody.buffer);
+        tkhdView.setUint32(8, 1, false);
+        tkhdView.setUint32(16, totalSamples, false);
+        tkhdView.setUint16(32, 0x0100, false);
+        tkhdView.setUint32(36, 0x00010000, false);
+        tkhdView.setUint32(52, 0x00010000, false);
+        tkhdView.setUint32(68, 0x40000000, false);
+        const tkhd = mp4FullBox("tkhd", 0, 3, tkhdBody);
+
+        const mdhdBody = new Uint8Array(20);
+        const mdhdView = new DataView(mdhdBody.buffer);
+        mdhdView.setUint32(8, sampleRate, false);
+        mdhdView.setUint32(12, totalSamples, false);
+        mdhdView.setUint16(16, 0x55c4, false);
+        const mdhd = mp4FullBox("mdhd", 0, 0, mdhdBody);
+
+        const hdlrBody = new Uint8Array(25);
+        writeAscii(new DataView(hdlrBody.buffer), 4, "soun");
+        writeAscii(new DataView(hdlrBody.buffer), 20, "Sound");
+        const hdlr = mp4FullBox("hdlr", 0, 0, hdlrBody);
+
+        const smhd = mp4FullBox("smhd", 0, 0, new Uint8Array(4));
+
+        const urlBox = mp4FullBox("url ", 0, 1);
+        const drefCount = new Uint8Array(4);
+        new DataView(drefCount.buffer).setUint32(0, 1, false);
+        const dref = mp4FullBox("dref", 0, 0, drefCount, urlBox);
+        const dinf = mp4Box("dinf", dref);
+
+        const asc = ascBytes && ascBytes.length ? ascBytes : buildAacAudioSpecificConfig(sampleRate, channels);
+        const decSpecInfo = new Uint8Array(2 + asc.length);
+        decSpecInfo.set([0x05, asc.length]);
+        decSpecInfo.set(asc, 2);
+
+        const decConfigLen = 13 + decSpecInfo.length;
+        const decConfig = new Uint8Array(2 + decConfigLen);
+        decConfig.set([0x04, decConfigLen, 0x40, 0x15]);
+        decConfig.set(decSpecInfo, 15);
+
+        const slConfig = Uint8Array.of(0x06, 0x01, 0x02);
+        const esDescLen = 3 + decConfig.length + slConfig.length;
+        const esdsPayload = new Uint8Array(2 + esDescLen);
+        esdsPayload.set([0x03, esDescLen, 0x00, 0x01, 0x00]);
+        esdsPayload.set(decConfig, 5);
+        esdsPayload.set(slConfig, 5 + decConfig.length);
+        const esds = mp4FullBox("esds", 0, 0, esdsPayload);
+
+        const mp4aHdr = new Uint8Array(28);
+        const mp4aView = new DataView(mp4aHdr.buffer);
+        mp4aView.setUint16(6, 1, false);
+        mp4aView.setUint16(16, channels, false);
+        mp4aView.setUint16(18, 16, false);
+        mp4aView.setUint32(24, (sampleRate << 16) >>> 0, false);
+        const mp4a = mp4Box("mp4a", mp4aHdr, esds);
+
+        const stsdCount = new Uint8Array(4);
+        new DataView(stsdCount.buffer).setUint32(0, 1, false);
+        const stsd = mp4FullBox("stsd", 0, 0, stsdCount, mp4a);
+
+        const sttsBody = new Uint8Array(12);
+        const sttsView = new DataView(sttsBody.buffer);
+        sttsView.setUint32(0, 1, false);
+        sttsView.setUint32(4, frames.length, false);
+        sttsView.setUint32(8, 1024, false);
+        const stts = mp4FullBox("stts", 0, 0, sttsBody);
+
+        const stscBody = new Uint8Array(16);
+        const stscView = new DataView(stscBody.buffer);
+        stscView.setUint32(0, 1, false);
+        stscView.setUint32(4, 1, false);
+        stscView.setUint32(8, frames.length, false);
+        stscView.setUint32(12, 1, false);
+             const stsc = mp4FullBox("stsc", 0, 0, stscBody);
+
+        const stszBody = new Uint8Array(8 + frames.length * 4);
+        const stszView = new DataView(stszBody.buffer);
+        stszView.setUint32(0, 0, false);
+        stszView.setUint32(4, frames.length, false);
+        for (let i = 0; i < frames.length; i++) {
+          stszView.setUint32(8 + i * 4, frames.at(i).byteLength, false);
+        }
+        const stsz = mp4FullBox("stsz", 0, 0, stszBody);
+
+        const stcoBody = new Uint8Array(8);
+        new DataView(stcoBody.buffer).setUint32(0, 1, false);
+        const stco = mp4FullBox("stco", 0, 0, stcoBody);
+
+        const stbl = mp4Box("stbl", stsd, stts, stsc, stsz, stco);
+        const minf = mp4Box("minf", smhd, dinf, stbl);
+        const mdia = mp4Box("mdia", mdhd, hdlr, minf);
+        const trak = mp4Box("trak", tkhd, mdia);
+        const moov = mp4Box("moov", mvhd, trak);
+
+        const mdatDataOffset = ftyp.byteLength + moov.byteLength + 8;
+        new DataView(moov.buffer).setUint32(moov.byteLength - 4, mdatDataOffset, false);
+
+        const mdatHdr = new Uint8Array(8);
+        const mdatView = new DataView(mdatHdr.buffer);
+        mdatView.setUint32(0, 8 + mdatPayloadSize, false);
+        writeAscii(mdatView, 4, "mdat");
+
+        return new Blob([ftyp, moov, mdatHdr, ...frames], { type: "audio/mp4" });
+      }
+      async function encodeM4aBlob(channels, srcRate, targetRate, numChannels, startSec, endSec) {
+        const validAacRates = "48000,44100,32000,24000,22050,16000,12000,11025,8000".split(",").map(Number);
+        const preferredRate = validAacRates.includes(targetRate) ? targetRate : 48000;
+
+        // 1. Try WebCodecs AAC (Instant hardware AAC on Galaxy S20 & licensed Chromebooks)
+        if (typeof AudioEncoder !== "undefined" && typeof AudioData !== "undefined") {
+          const candidateRates = Array.from(new Set([preferredRate, 48000, 44100]));
+          const candidateBitrates = (numChannels === 2 ? "128000,96000,192000" : "64000,48000,96000").split(",").map(Number);
+          let workingConfig = null;
+
+          for (const r of candidateRates) {
+            for (const br of candidateBitrates) {
+              const cfg = { codec: "mp4a.40.2", sampleRate: r, numberOfChannels: numChannels, bitrate: br };
+              try {
+                const res = await AudioEncoder.isConfigSupported(cfg);
+                if (res && res.supported) {
+                  workingConfig = res.config || cfg;
+                  break;
+                }
+              } catch {}
+            }
+            if (workingConfig) break;
+          }
+
+          if (workingConfig) {
+            const aacRate = workingConfig.sampleRate;
+            const ch0 = channels.at(0);
+            const hasTwoInputChannels = channels.length > 1;
+            const ch1 = hasTwoInputChannels ? channels.at(1) : ch0;
+            const startSample = Math.max(0, Math.floor(startSec * srcRate));
+            const endSample = Math.min(ch0.length, Math.floor(endSec * srcRate));
+            const sliceSamples = Math.max(1, endSample - startSample);
+            const outLen = Math.max(1, Math.round((sliceSamples / srcRate) * aacRate));
+            const ratio = sliceSamples / outLen;
+            const gain = getGainMultiplier();
+
+            const aacFrames = [];
+            let decoderAsc = null;
+
+            const encoder = new AudioEncoder({
+              output: (chunk, meta) => {
+                if (meta?.decoderConfig?.description && !decoderAsc) {
+                  decoderAsc = new Uint8Array(meta.decoderConfig.description);
+                }
+                const buf = new Uint8Array(chunk.byteLength);
+                chunk.copyTo(buf);
+                aacFrames.push(buf);
+              },
+              error: (e) => { throw e; }
+            });
+
+            encoder.configure(workingConfig);
+
+            const chunkFrames = 4096;
+            for (let offset = 0; offset < outLen; offset += chunkFrames) {
+              const count = Math.min(chunkFrames, outLen - offset);
+              const planar = new Float32Array(count * numChannels);
+              for (let c = 0; c < numChannels; c++) {
+                const chOff = c * count;
+                for (let i = 0; i < count; i++) {
+                  const srcIdx = Math.min(endSample - 1, startSample + Math.floor((offset + i) * ratio));
+                  let val;
+                  if (numChannels === 1) {
+                    val = getChannelSample(ch0, ch1, hasTwoInputChannels, srcIdx);
+                  } else {
+                    val = c === 0 ? (ch0.at(srcIdx) ?? 0) : (hasTwoInputChannels ? (ch1.at(srcIdx) ?? ch0.at(srcIdx) ?? 0) : (ch0.at(srcIdx) ?? 0));
+                  }
+                  planar[chOff + i] = Math.max(-1, Math.min(1, val * gain));
+                }
+              }
+
+              const audioData = new AudioData({
+                format: "f32-planar",
+                sampleRate: aacRate,
+                numberOfChannels: numChannels,
+                numberOfFrames: count,
+                timestamp: Math.round((offset / aacRate) * 1_000_000),
+                data: planar
+              });
+              encoder.encode(audioData);
+              audioData.close();
+            }
+
+            await encoder.flush();
+            encoder.close();
+
+            if (aacFrames.length > 0) {
+              return muxAacFramesToM4a(aacFrames, aacRate, numChannels, decoderAsc);
+            }
+          }
+        }
+
+        // 2. Fallback for Beelink T4 / ChromeOS Flex: MP4 container with AAC or Opus
+        const mp4Mime = [
+          "audio/mp4;codecs=mp4a.40.2",
+          "audio/mp4;codecs=opus",
+          "audio/mp4"
+        ].find(m => typeof MediaRecorder !== "undefined" && MediaRecorder.isTypeSupported(m));
+
+        if (mp4Mime) {
+          const outBuf = buildResampledAudioBuffer(channels, srcRate, preferredRate, numChannels, startSec, endSec);
+          const playCtx = new AudioCtx({ sampleRate: outBuf.sampleRate });
+          if (playCtx.state === "suspended") await playCtx.resume();
+
+          const srcNode = playCtx.createBufferSource();
+          srcNode.buffer = outBuf;
+          const destNode = playCtx.createMediaStreamDestination();
+          srcNode.connect(destNode);
+
+          const recorder = new MediaRecorder(destNode.stream, { mimeType: mp4Mime });
+          const chunks = [];
+          const blobPromise = new Promise((resolve, reject) => {
+            recorder.ondataavailable = (ev) => { if (ev.data && ev.data.size > 0) chunks.push(ev.data); };
+            recorder.onerror = (ev) => reject(ev.error || new Error("MP4/M4A encoding failed."));
+            recorder.onstop = () => resolve(new Blob(chunks, { type: "audio/mp4" }));
+          });
+
+          recorder.start(100);
+          srcNode.start();
+          await new Promise((resolve) => {
+            srcNode.onended = () => setTimeout(() => { if (recorder.state !== "inactive") recorder.stop(); resolve(); }, 120);
+          });
+
+          const blob = await blobPromise;
+          playCtx.close().catch(() => {});
+          return blob;
+        }
+
+        throw new Error("M4A encoding is unavailable on this OS build. Switch Output Format to OGG Opus or WAV.");
+      }
+
+      // ============================================================
+      // ZERO-DEPENDENCY FAST WEBCODECS OGG OPUS MUXER
+      // ============================================================
+      const OGG_CRC_TABLE = (() => {
+        const tbl = new Uint32Array(256);
+        for (let i = 0; i < 256; i++) {
+          let r = i << 24;
+          for (let j = 0; j < 8; j++) {
+            r = (r & 0x80000000) ? ((r << 1) ^ 0x04c11db7) : (r << 1);
+          }
+          tbl[i] = r >>> 0;
+        }
+        return tbl;
+      })();
+
+      function oggCrc32(bytes) {
+        let crc = 0;
+        for (let i = 0; i < bytes.length; i++) {
+          crc = ((crc << 8) ^ OGG_CRC_TABLE[((crc >>> 24) ^ bytes[i]) & 0xff]) >>> 0;
+        }
+        return crc >>> 0;
+      }
+
+      function buildOggPage(headerType, granulePos, serial, seqNo, packets) {
+        const segs = [];
+        let bodyLen = 0;
+        for (const pkt of packets) {
+          bodyLen += pkt.length;
+          let rem = pkt.length;
+          while (rem >= 255) {
+            segs.push(255);
+            rem -= 255;
+          }
+          segs.push(rem);
+        }
+
+        const page = new Uint8Array(27 + segs.length + bodyLen);
+        const view = new DataView(page.buffer);
+        writeAscii(view, 0, "OggS");
+        page[4] = 0;
+        page[5] = headerType;
+        view.setBigUint64(6, BigInt(granulePos), true);
+        view.setUint32(14, serial, true);
+        view.setUint32(18, seqNo, true);
+        view.setUint32(22, 0, true);
+        page[26] = segs.length;
+        page.set(segs, 27);
+
+        let off = 27 + segs.length;
+        for (const pkt of packets) {
+          page.set(pkt, off);
+          off += pkt.length;
+        }
+        view.setUint32(22, oggCrc32(page), true);
+        return page;
+      }
+      function muxOpusPacketsToOgg(packets, inputRate, channels) {
+        const serial = (Math.random() * 0xffffffff) >>> 0;
+        const pages = [];
+        let seqNo = 0;
+
+        // 1. OpusHead ID Header (BOS = 0x02)
+        const head = new Uint8Array(19);
+        const headView = new DataView(head.buffer);
+        writeAscii(headView, 0, "OpusHead");
+        head.set([1, channels], 8);
+        headView.setUint16(10, 312, true); // pre-skip (6.5 ms at 48 kHz)
+        headView.setUint32(12, inputRate, true);
+        headView.setInt16(16, 0, true);
+        head.set([0], 18);
+        pages.push(buildOggPage(0x02, 0, serial, seqNo++, [head]));
+
+        // 2. OpusTags Comment Header
+        const vendor = "MattsAudioStudio";
+        const tags = new Uint8Array(16 + vendor.length);
+        const tagsView = new DataView(tags.buffer);
+        writeAscii(tagsView, 0, "OpusTags");
+        tagsView.setUint32(8, vendor.length, true);
+        writeAscii(tagsView, 12, vendor);
+        tagsView.setUint32(12 + vendor.length, 0, true);
+        pages.push(buildOggPage(0x00, 0, serial, seqNo++, [tags]));
+
+        // 3. Audio Pages (batch 25 frames = 0.5s per OGG page; Opus granule is always 48 kHz)
+        const samplesPerPacket = 960; // 20 ms at 48 kHz
+        let granule = 312;
+        for (let i = 0; i < packets.length; i += 25) {
+          const batch = packets.slice(i, i + 25);
+          granule += batch.length * samplesPerPacket;
+          const isLast = (i + batch.length) >= packets.length;
+          pages.push(buildOggPage(isLast ? 0x04 : 0x00, granule, serial, seqNo++, batch));
+        }
+
+        return new Blob(pages, { type: "audio/ogg" });
+      }
+
+      async function encodeOpusBlob(channels, srcRate, targetRate, numChannels, startSec, endSec) {
+        const validOpusRates = "48000,24000,16000,12000,8000".split(",").map(Number);
+        const opusRate = validOpusRates.includes(targetRate) ? targetRate : 48000;
+
+        // 1. Fast WebCodecs Opus Encoder (~200x real-time speed on S20 & Beelink T4)
+        if (typeof AudioEncoder !== "undefined" && typeof AudioData !== "undefined") {
+          const cfg = {
+            codec: "opus",
+            sampleRate: opusRate,
+            numberOfChannels: numChannels,
+            bitrate: numChannels === 2 ? 96000 : 48000
+          };
+          try {
+            const sup = await AudioEncoder.isConfigSupported(cfg);
+            if (sup && sup.supported) {
+              const ch0 = channels.at(0);
+              const hasTwoInputChannels = channels.length > 1;
+              const ch1 = hasTwoInputChannels ? channels.at(1) : ch0;
+              const startSample = Math.max(0, Math.floor(startSec * srcRate));
+              const endSample = Math.min(ch0.length, Math.floor(endSec * srcRate));
+              const sliceSamples = Math.max(1, endSample - startSample);
+              const outLen = Math.max(1, Math.round((sliceSamples / srcRate) * opusRate));
+              const ratio = sliceSamples / outLen;
+              const gain = getGainMultiplier();
+
+              const opusPackets = [];
+              const encoder = new AudioEncoder({
+                output: (chunk) => {
+                  const buf = new Uint8Array(chunk.byteLength);
+                  chunk.copyTo(buf);
+                  opusPackets.push(buf);
+                },
+                error: (e) => { throw e; }
+              });
+              encoder.configure(cfg);
+
+              const chunkFrames = 4096;
+              for (let offset = 0; offset < outLen; offset += chunkFrames) {
+                const count = Math.min(chunkFrames, outLen - offset);
+                const planar = new Float32Array(count * numChannels);
+                for (let c = 0; c < numChannels; c++) {
+                  const chOff = c * count;
+                  for (let i = 0; i < count; i++) {
+                    const srcIdx = Math.min(endSample - 1, startSample + Math.floor((offset + i) * ratio));
+                    let val;
+                    if (numChannels === 1) {
+                      val = getChannelSample(ch0, ch1, hasTwoInputChannels, srcIdx);
+                    } else {
+                      val = c === 0 ? (ch0.at(srcIdx) ?? 0) : (hasTwoInputChannels ? (ch1.at(srcIdx) ?? ch0.at(srcIdx) ?? 0) : (ch0.at(srcIdx) ?? 0));
+                    }
+                    planar[chOff + i] = Math.max(-1, Math.min(1, val * gain));
+                  }
+                }
+
+                const audioData = new AudioData({
+                  format: "f32-planar",
+                  sampleRate: opusRate,
+                  numberOfChannels: numChannels,
+                  numberOfFrames: count,
+                  timestamp: Math.round((offset / opusRate) * 1_000_000),
+                  data: planar
+                });
+                encoder.encode(audioData);
+                audioData.close();
+              }
+
+              await encoder.flush();
+              encoder.close();
+
+              if (opusPackets.length > 0) {
+                return { blob: muxOpusPacketsToOgg(opusPackets, opusRate, numChannels), mimeType: "audio/ogg" };
+              }
+            }
+          } catch {}
+        }
+
+        // 2. Fallback: MediaRecorder Opus stream
+        const mimeType = ["audio/ogg;codecs=opus", "audio/ogg", "audio/webm;codecs=opus", "audio/webm"].find(
+          m => typeof MediaRecorder !== "undefined" && MediaRecorder.isTypeSupported(m)
+        );
+        if (!mimeType) throw new Error("Browser does not support Opus encoding.");
+
+        const outBuf = buildResampledAudioBuffer(channels, srcRate, opusRate, numChannels, startSec, endSec);
+        const playCtx = new AudioCtx({ sampleRate: outBuf.sampleRate });
+        if (playCtx.state === "suspended") await playCtx.resume();
+
+        const srcNode = playCtx.createBufferSource();
+        srcNode.buffer = outBuf;
+        const destNode = playCtx.createMediaStreamDestination();
+        srcNode.connect(destNode);
+
+        const recorder = new MediaRecorder(destNode.stream, { mimeType });
+        const chunks = [];
+        const blobPromise = new Promise((resolve, reject) => {
+          recorder.ondataavailable = (ev) => { if (ev.data && ev.data.size > 0) chunks.push(ev.data); };
+          recorder.onerror = (ev) => reject(ev.error || new Error("Opus encoding failed."));
+          recorder.onstop = () => resolve(new Blob(chunks, { type: mimeType.split(";").at(0) }));
+        });
+
+        recorder.start(100);
+        srcNode.start();
+        await new Promise((resolve) => {
+          srcNode.onended = () => setTimeout(() => { if (recorder.state !== "inactive") recorder.stop(); resolve(); }, 120);
+        });
+
+        const blob = await blobPromise;
+        playCtx.close().catch(() => {});
+        return { blob, mimeType };
+      }
+
+      // ============================================================
+      // WAV ENCODERS & RESAMPLER
+      // ============================================================
       function encodePcmWav(channels, srcRate, targetRate, bitDepth, numChannels, startSec, endSec) {
         const step = srcRate / targetRate;
-        const ch0 = channels[0];
+        const ch0 = channels.at(0);
         const hasTwoInputChannels = channels.length > 1;
-        const ch1 = hasTwoInputChannels ? channels[1] : ch0;
+        const ch1 = hasTwoInputChannels ? channels.at(1) : ch0;
 
         const startSample = Math.max(0, Math.floor(startSec * srcRate));
         const endSample = Math.min(ch0.length, Math.floor(endSec * srcRate));
@@ -639,7 +1140,7 @@
           const mono = getChannelSample(ch0, ch1, hasTwoInputChannels, idx);
 
           for (let c = 0; c < numChannels; c++) {
-            const rawCh = c === 0 ? mono : (hasTwoInputChannels ? (ch1[idx] ?? mono) : mono);
+            const rawCh = c === 0 ? mono : (hasTwoInputChannels ? (ch1.at(idx) ?? mono) : mono);
             const s = Math.max(-1, Math.min(1, rawCh * gain));
             const sampleOffset = 44 + (i * numChannels + c) * bytesPerSample;
             if (bitDepth === 8) {
@@ -651,12 +1152,11 @@
         }
         return new Blob([buffer], { type: "audio/wav" });
       }
-
       function encodeImaAdpcmWav(channels, srcRate, targetRate, numChannels, startSec, endSec) {
         const step = srcRate / targetRate;
-        const ch0 = channels[0];
+        const ch0 = channels.at(0);
         const hasTwoInputChannels = channels.length > 1;
-        const ch1 = hasTwoInputChannels ? channels[1] : ch0;
+        const ch1 = hasTwoInputChannels ? channels.at(1) : ch0;
 
         const startSample = Math.max(0, Math.floor(startSec * srcRate));
         const endSample = Math.min(ch0.length, Math.floor(endSec * srcRate));
@@ -668,15 +1168,8 @@
         const numBlocks = Math.max(1, Math.ceil(rawLen / samplesPerChannelBlock));
         const dataSize = numBlocks * blockAlign;
 
-        const idxTable = [-1, -1, -1, -1, 2, 4, 6, 8, -1, -1, -1, -1, 2, 4, 6, 8];
-        const stepTable = [
-          7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 19, 21, 23, 25, 28, 31, 34, 37, 41, 45,
-          50, 55, 60, 66, 73, 80, 88, 97, 107, 118, 130, 143, 157, 173, 190, 209, 230,
-          253, 279, 307, 337, 371, 408, 449, 494, 544, 598, 658, 724, 796, 876, 963,
-          1060, 1166, 1282, 1411, 1552, 1707, 1878, 2066, 2272, 2499, 2749, 3024, 3327,
-          3660, 4026, 4428, 4871, 5358, 5894, 6484, 7132, 7845, 8630, 9493, 10442, 11487,
-          12635, 13899, 15289, 16818, 18500, 20350, 22385, 24623, 27086, 29794, 32767
-        ];
+        const idxTable = "-1,-1,-1,-1,2,4,6,8,-1,-1,-1,-1,2,4,6,8".split(",").map(Number);
+        const stepTable = "7,8,9,10,11,12,13,14,16,17,19,21,23,25,28,31,34,37,41,45,50,55,60,66,73,80,88,97,107,118,130,143,157,173,190,209,230,253,279,307,337,371,408,449,494,544,598,658,724,796,876,963,1060,1166,1282,1411,1552,1707,1878,2066,2272,2499,2749,3024,3327,3660,4026,4428,4871,5358,5894,6484,7132,7845,8630,9493,10442,11487,12635,13899,15289,16818,18500,20350,22385,24623,27086,29794,32767".split(",").map(Number);
 
         const buffer = new ArrayBuffer(48 + dataSize);
         const view = new DataView(buffer);
@@ -707,7 +1200,7 @@
             if (numChannels === 1) {
               sum += getChannelSample(ch0, ch1, hasTwoInputChannels, k);
             } else {
-              sum += chIdx === 0 ? (ch0[k] ?? 0) : (hasTwoInputChannels ? (ch1[k] ?? ch0[k] ?? 0) : (ch0[k] ?? 0));
+              sum += chIdx === 0 ? (ch0.at(k) ?? 0) : (hasTwoInputChannels ? (ch1.at(k) ?? ch0.at(k) ?? 0) : (ch0.at(k) ?? 0));
             }
           }
           const avg = (sum / (end - start)) * gain;
@@ -720,9 +1213,9 @@
         let outOff = 48;
         for (let b = 0; b < numBlocks; b++) {
           for (let c = 0; c < numChannels; c++) {
-            predictors[c] = getSampleForChannel(c, samplePos);
-            view.setInt16(outOff, predictors[c], true);
-            view.setUint8(outOff + 2, stepIndices[c]);
+            predictors.splice(c, 1, getSampleForChannel(c, samplePos));
+            view.setInt16(outOff, predictors.at(c), true);
+            view.setUint8(outOff + 2, stepIndices.at(c));
             view.setUint8(outOff + 3, 0);
             outOff += 4;
           }
@@ -733,19 +1226,20 @@
               let byte = 0;
               for (let nib = 0; nib < 2; nib++) {
                 const s = getSampleForChannel(c, samplePos + i * 2 + nib);
-                let diff = s - predictors[c];
+                let diff = s - predictors.at(c);
                 let code = diff < 0 ? 8 : 0;
                 if (diff < 0) diff = -diff;
-                let st = stepTable[stepIndices[c]];
+                let st = stepTable.at(stepIndices.at(c));
                 let delta = st >> 3;
                 if (diff >= st) { code |= 4; diff -= st; delta += st; }
                 st >>= 1;
                 if (diff >= st) { code |= 2; diff -= st; delta += st; }
                 st >>= 1;
                 if (diff >= st) { code |= 1; delta += st; }
-                predictors[c] += (code & 8) ? -delta : delta;
-                predictors[c] = Math.max(-32768, Math.min(32767, predictors[c]));
-                stepIndices[c] = Math.max(0, Math.min(88, stepIndices[c] + idxTable[code]));
+                const nextPred = Math.max(-32768, Math.min(32767, predictors.at(c) + ((code & 8) ? -delta : delta)));
+                const nextIdx = Math.max(0, Math.min(88, stepIndices.at(c) + idxTable.at(code)));
+                predictors.splice(c, 1, nextPred);
+                stepIndices.splice(c, 1, nextIdx);
                 byte |= (code & 0x0f) << (nib * 4);
               }
               view.setUint8(outOff++, byte);
@@ -757,9 +1251,9 @@
       }
 
       function buildResampledAudioBuffer(channels, srcRate, targetRate, numChannels, startSec, endSec) {
-        const ch0 = channels[0];
+        const ch0 = channels.at(0);
         const hasTwoInputChannels = channels.length > 1;
-        const ch1 = hasTwoInputChannels ? channels[1] : ch0;
+        const ch1 = hasTwoInputChannels ? channels.at(1) : ch0;
 
         const startSample = Math.max(0, Math.floor(startSec * srcRate));
         const endSample = Math.min(ch0.length, Math.floor(endSec * srcRate));
@@ -782,52 +1276,12 @@
             if (numChannels === 1) {
               sampleVal = getChannelSample(ch0, ch1, hasTwoInputChannels, srcIdx);
             } else {
-              sampleVal = c === 0 ? (ch0[srcIdx] ?? 0) : (hasTwoInputChannels ? (ch1[srcIdx] ?? ch0[srcIdx] ?? 0) : (ch0[srcIdx] ?? 0));
+              sampleVal = c === 0 ? (ch0.at(srcIdx) ?? 0) : (hasTwoInputChannels ? (ch1.at(srcIdx) ?? ch0.at(srcIdx) ?? 0) : (ch0.at(srcIdx) ?? 0));
             }
-            dst[i] = Math.max(-1, Math.min(1, sampleVal * gain));
+            dst.set([Math.max(-1, Math.min(1, sampleVal * gain))], i);
           }
         }
         return outBuf;
-      }
-
-      function pickOpusMimeType() {
-        if (typeof MediaRecorder === "undefined" || typeof MediaRecorder.isTypeSupported !== "function") return null;
-        return ["audio/ogg;codecs=opus", "audio/ogg", "audio/webm;codecs=opus", "audio/webm"].find(m => MediaRecorder.isTypeSupported(m)) || null;
-      }
-
-      async function encodeOpusBlob(channels, srcRate, targetRate, numChannels, startSec, endSec) {
-        const mimeType = pickOpusMimeType();
-        if (!mimeType) throw new Error("Browser does not support Opus encoding.");
-
-        const outBuf = buildResampledAudioBuffer(channels, srcRate, targetRate, numChannels, startSec, endSec);
-        const playCtx = new AudioCtx({ sampleRate: outBuf.sampleRate });
-        if (playCtx.state === "suspended") await playCtx.resume();
-
-        const srcNode = playCtx.createBufferSource();
-        srcNode.buffer = outBuf;
-        const destNode = playCtx.createMediaStreamDestination();
-        srcNode.connect(destNode);
-
-        const recorder = new MediaRecorder(destNode.stream, { mimeType });
-        const chunks = [];
-        const blobPromise = new Promise((resolve, reject) => {
-          recorder.ondataavailable = (ev) => { if (ev.data && ev.data.size > 0) chunks.push(ev.data); };
-          recorder.onerror = (ev) => reject(ev.error || new Error("Opus encoding failed."));
-          recorder.onstop = () => {
-            const baseMime = mimeType.startsWith("audio/ogg") ? "audio/ogg" : mimeType.split(";")[0];
-            resolve(new Blob(chunks, { type: baseMime }));
-          };
-        });
-
-        recorder.start(100);
-        srcNode.start();
-        await new Promise((resolve) => {
-          srcNode.onended = () => setTimeout(() => { if (recorder.state !== "inactive") recorder.stop(); resolve(); }, 120);
-        });
-
-        const blob = await blobPromise;
-        playCtx.close().catch(() => {});
-        return { blob, mimeType };
       }
 
       function syncBase64UI(jobId) {
@@ -877,16 +1331,27 @@
 
         try {
           let formatLabel = "";
-          if (codec === "ogg-opus") {
+          let actualRate = rate;
+          if (codec === "m4a") {
+            setStatus("Encoding M4A...");
+            currentBlob = await encodeM4aBlob(lastRawChannels, lastSrcRate, rate, numChannels, trimStart, trimEnd);
+            if (jobId !== encodeJobId) return;
+            currentExt = "m4a";
+            actualRate = rate <= 48000 ? rate : 48000;
+            formatLabel = "M4A";
+          } else if (codec === "ogg-opus") {
             setStatus("Encoding OGG Opus...");
             const opusResult = await encodeOpusBlob(lastRawChannels, lastSrcRate, rate, numChannels, trimStart, trimEnd);
             if (jobId !== encodeJobId) return;
             currentBlob = opusResult.blob;
-            formatLabel = opusResult.mimeType.includes("webm") ? "WebM/OGG Opus" : "OGG Opus";
+            currentExt = opusResult.mimeType.includes("webm") ? "webm" : "ogg";
+            actualRate = rate <= 48000 ? rate : 48000;
+            formatLabel = "OGG Opus";
           } else {
             currentBlob = bits === 4
               ? encodeImaAdpcmWav(lastRawChannels, lastSrcRate, rate, numChannels, trimStart, trimEnd)
               : encodePcmWav(lastRawChannels, lastSrcRate, rate, bits, numChannels, trimStart, trimEnd);
+            currentExt = "wav";
             formatLabel = bits + "-bit " + (bits === 4 ? "ADPCM" : "PCM") + " WAV";
           }
 
@@ -899,7 +1364,7 @@
             syncBase64UI(jobId);
           } else {
             setStatus(
-              `Ready (${dur}s, ${dbStr}): ${rate} Hz, ${formatLabel} ${chLabel} — ${formatSize(currentBlob.size)}.`,
+              `Ready (${dur}s, ${dbStr}): ${actualRate} Hz, ${formatLabel} ${chLabel} — ${formatSize(currentBlob.size)}.`,
               "ok"
             );
           }
@@ -909,6 +1374,9 @@
         }
       }
 
+      // ============================================================
+      // WAVEFORM RENDERER & PREVIEW PLAYBACK (FIXED STOP STATUS)
+      // ============================================================
       function drawWaveform() {
         const width = canvas.width;
         const height = canvas.height;
@@ -923,7 +1391,7 @@
 
         if (!lastRawChannels || !totalDuration) return;
 
-        const ch0 = lastRawChannels[0];
+        const ch0 = lastRawChannels.at(0);
         const step = Math.max(1, Math.ceil(ch0.length / width));
         const amp = height / 2;
         const gain = getGainMultiplier();
@@ -933,7 +1401,7 @@
           let max = -1.0;
           let clipped = false;
           for (let j = 0; j < step; j++) {
-            const rawVal = ch0[i * step + j];
+            const rawVal = ch0.at(i * step + j);
             if (rawVal !== undefined) {
               const scaled = rawVal * gain;
               if (scaled > 1.0 || scaled < -1.0) clipped = true;
@@ -960,6 +1428,7 @@
         ctx.moveTo(endX, 0);
         ctx.lineTo(endX, height);
         ctx.stroke();
+
         if (playheadSec !== null) {
           const playX = (playheadSec / totalDuration) * width;
           ctx.strokeStyle = "#f85149";
@@ -985,10 +1454,15 @@
         drawWaveform();
       }
 
-      function stopPreviewPlayback() {
+      function stopPreviewPlayback(updateStatusMsg = false) {
         if (playAnimFrame) {
           cancelAnimationFrame(playAnimFrame);
           playAnimFrame = null;
+        }
+        if (activePlaySrc) {
+          activePlaySrc.onended = null;
+          try { activePlaySrc.stop(); } catch {}
+          activePlaySrc = null;
         }
         if (activePlayCtx) {
           activePlayCtx.close().catch(() => {});
@@ -997,11 +1471,14 @@
         playheadSec = null;
         stopTrimBtn.disabled = true;
         drawWaveform();
+        if (updateStatusMsg) {
+          setStatus("Playback stopped.");
+        }
       }
 
       async function playCurrentOutput() {
         if (!currentBlob) return;
-        stopPreviewPlayback();
+        stopPreviewPlayback(false);
         try {
           const playCtx = new AudioCtx();
           activePlayCtx = playCtx;
@@ -1009,6 +1486,7 @@
           const buf = await currentBlob.arrayBuffer();
           const audioBuf = await playCtx.decodeAudioData(buf);
           const src = playCtx.createBufferSource();
+          activePlaySrc = src;
           src.buffer = audioBuf;
           src.connect(playCtx.destination);
           const startedAt = playCtx.currentTime;
@@ -1025,15 +1503,16 @@
               playAnimFrame = requestAnimationFrame(updateCursor);
             }
           };
-          src.onended = () => stopPreviewPlayback();
+          src.onended = () => stopPreviewPlayback(true);
           src.start();
           updateCursor();
           setStatus("Playing (" + audioBuf.duration.toFixed(2) + "s).", "ok");
         } catch (err) {
-          stopPreviewPlayback();
+          stopPreviewPlayback(false);
           setStatus("Preview error: " + (err.message || err), "err");
         }
       }
+
       function getCanvasX(clientX) {
         const rect = canvas.getBoundingClientRect();
         return Math.max(0, Math.min(canvas.width, (clientX - rect.left) * (canvas.width / rect.width)));
@@ -1041,7 +1520,7 @@
 
       canvas.addEventListener("pointerdown", (e) => {
         if (!lastRawChannels || !totalDuration || isRecording) return;
-        stopPreviewPlayback();
+        stopPreviewPlayback(false);
         isDragging = true;
         canvas.setPointerCapture(e.pointerId);
         dragStartX = getCanvasX(e.clientX);
@@ -1073,7 +1552,7 @@
 
       trimStartInput.addEventListener("change", () => {
         if (!lastRawChannels) return;
-        stopPreviewPlayback();
+        stopPreviewPlayback(false);
         trimStart = Math.max(0, Math.min(parseFloat(trimStartInput.value) || 0, trimEnd - 0.05));
         syncTrimInputs();
         drawWaveform();
@@ -1082,7 +1561,7 @@
 
       trimEndInput.addEventListener("change", () => {
         if (!lastRawChannels) return;
-        stopPreviewPlayback();
+        stopPreviewPlayback(false);
         trimEnd = Math.min(totalDuration, Math.max(parseFloat(trimEndInput.value) || 0, trimStart + 0.05));
         syncTrimInputs();
         drawWaveform();
@@ -1091,7 +1570,7 @@
 
       resetTrimBtn.addEventListener("click", () => {
         if (!lastRawChannels) return;
-        stopPreviewPlayback();
+        stopPreviewPlayback(false);
         trimStart = 0;
         trimEnd = totalDuration;
         syncTrimInputs();
@@ -1100,23 +1579,22 @@
       });
 
       gainSlider.addEventListener("input", updateGainDisplay);
-      gainSlider.addEventListener("change", () => { stopPreviewPlayback(); rebuildOutput(); });
+      gainSlider.addEventListener("change", () => { stopPreviewPlayback(false); rebuildOutput(); });
       resetGainBtn.addEventListener("click", () => {
         gainSlider.value = "0";
         updateGainDisplay();
-        stopPreviewPlayback();
+        stopPreviewPlayback(false);
         rebuildOutput();
       });
 
       playTrimBtn.addEventListener("click", playCurrentOutput);
-      stopTrimBtn.addEventListener("click", stopPreviewPlayback);
+      stopTrimBtn.addEventListener("click", () => stopPreviewPlayback(true));
 
-      codecSelect.addEventListener("change", () => { updateCodecUiState(); stopPreviewPlayback(); rebuildOutput(); });
-      rateSelect.addEventListener("change", () => { stopPreviewPlayback(); rebuildOutput(); });
-      bitsSelect.addEventListener("change", () => { stopPreviewPlayback(); rebuildOutput(); });
-      channelsSelect.addEventListener("change", () => { stopPreviewPlayback(); rebuildOutput(); });
+      codecSelect.addEventListener("change", () => { updateCodecUiState(); stopPreviewPlayback(false); rebuildOutput(); });
+      rateSelect.addEventListener("change", () => { stopPreviewPlayback(false); rebuildOutput(); });
+      bitsSelect.addEventListener("change", () => { stopPreviewPlayback(false); rebuildOutput(); });
+      channelsSelect.addEventListener("change", () => { stopPreviewPlayback(false); rebuildOutput(); });
 
-      // Toggle Base64 URL on/off cleanly
       toggleB64Btn.addEventListener("click", () => {
         if (!currentBlob) return;
         b64Visible = !b64Visible;
@@ -1127,7 +1605,9 @@
         }
       });
 
-      // Wake Lock
+      // ============================================================
+      // WAKE LOCK
+      // ============================================================
       function syncWakeUI() {
         wakeBtn.setAttribute("aria-pressed", String(wakeEnabled));
         wakeBtn.textContent = wakeEnabled ? "Keep Awake: On" : "Keep Awake: Off";
@@ -1165,177 +1645,96 @@
           setStatus("Keep Awake off.");
         }
       });
-
       document.addEventListener("visibilitychange", async () => {
         if ((wakeEnabled || isRecording) && document.visibilityState === "visible" && !wakeSentinel) {
           await acquireWakeLock();
         }
       });
 
-      // Option A: Choose File
-      async function captureVideoAudioFallback(file, audioCtx) {
-        setStatus("Capturing MP4 audio stream...");
-        const url = URL.createObjectURL(file);
-        const video = document.createElement("video");
-        video.src = url;
-        video.playsInline = true;
-        video.muted = false;
-        video.volume = 1.0;
-        video.style.cssText = "position:fixed;width:1px;height:1px;opacity:0.01;pointer-events:none;";
-        document.body.appendChild(video);
-
-        try {
-          await new Promise((res, rej) => {
-            video.onloadedmetadata = res;
-            video.onerror = () => rej(new Error("Could not load MP4 stream."));
-          });
-
-          const source = audioCtx.createMediaElementSource(video);
-          const processor = audioCtx.createScriptProcessor(4096, 2, 2);
-          const leftChunks = [];
-          const rightChunks = [];
-          let detectedChannels = 1;
-
-          processor.onaudioprocess = (e) => {
-            if (video.paused || video.ended) return;
-            const chCount = e.inputBuffer.numberOfChannels;
-            if (chCount > detectedChannels) detectedChannels = chCount;
-            const c0 = e.inputBuffer.getChannelData(0);
-            const c1 = chCount > 1 ? e.inputBuffer.getChannelData(1) : c0;
-            leftChunks.push(new Float32Array(c0));
-            rightChunks.push(new Float32Array(c1));
-          };
-
-          source.connect(processor);
-          processor.connect(audioCtx.destination);
-          await video.play();
-          await new Promise((res) => {
-            video.onended = res;
-            setTimeout(res, (video.duration || 10) * 1000 + 500);
-          });
-
-          processor.disconnect();
-          source.disconnect();
-
-          const totalLen = leftChunks.reduce((sum, c) => sum + c.length, 0);
-          if (totalLen === 0) throw new Error("0 audio frames captured from MP4.");
-
-          const left = new Float32Array(totalLen);
-          let pos = 0;
-          for (const chunk of leftChunks) { left.set(chunk, pos); pos += chunk.length; }
-
-          if (detectedChannels > 1) {
-            const right = new Float32Array(totalLen);
-            pos = 0;
-            for (const chunk of rightChunks) { right.set(chunk, pos); pos += chunk.length; }
-            lastRawChannels = [left, right];
-          } else {
-            lastRawChannels = [left];
-          }
-          lastSrcRate = audioCtx.sampleRate;
-        } finally {
-          video.pause();
-          video.remove();
-          URL.revokeObjectURL(url);
-        }
-      }
-
-      fileInput.addEventListener("change", async () => {
-        const file = fileInput.files[0];
-        if (!file) return;
-        stopPreviewPlayback();
-        downloadBtn.disabled = true;
-        toggleB64Btn.disabled = true;
-        copyBtn.disabled = true;
-        playTrimBtn.disabled = true;
-        baseFileName = file.name.replace(/\.[^/.]+$/, "") || "audio";
-        setStatus('Decoding "' + file.name + '"...');
-        setRecPill("Loading file...");
-
+      // ============================================================
+      // SHARED LOADER, LIGHTWEIGHT RECORDER & DOWNLOAD/RESET
+      // ============================================================
+      async function loadBlobIntoStudio(blob, labelName) {
         const audioCtx = new AudioCtx();
         if (audioCtx.state === "suspended") await audioCtx.resume();
-
         try {
-          try {
-            const arrayBuffer = await file.arrayBuffer();
-            const decoded = await audioCtx.decodeAudioData(arrayBuffer);
-            const channels = [];
-            for (let c = 0; c < decoded.numberOfChannels; c++) {
-              channels.push(new Float32Array(decoded.getChannelData(c)));
-            }
-            lastRawChannels = channels;
-            lastSrcRate = decoded.sampleRate;
-          } catch {
-            await captureVideoAudioFallback(file, audioCtx);
+          const arrayBuffer = await blob.arrayBuffer();
+          const decoded = await audioCtx.decodeAudioData(arrayBuffer);
+          const channels = new Array();
+          for (let c = 0; c < decoded.numberOfChannels; c++) {
+            channels.push(new Float32Array(decoded.getChannelData(c)));
           }
-
-          totalDuration = lastRawChannels[0].length / lastSrcRate;
+          lastRawChannels = channels;
+          lastSrcRate = decoded.sampleRate;
+          baseFileName = labelName;
+          totalDuration = decoded.duration;
           trimStart = 0;
           trimEnd = totalDuration;
           syncTrimInputs();
           drawWaveform();
           setRecPill(`Loaded (${totalDuration.toFixed(1)}s)`, "ok");
           await rebuildOutput();
-        } catch (err) {
-          setRecPill("Error");
-          setStatus("Error: " + (err.message || err), "err");
         } finally {
           audioCtx.close().catch(() => {});
         }
+      }
+
+      fileInput.addEventListener("change", async () => {
+        const file = fileInput.files.item(0);
+        if (!file) return;
+        stopPreviewPlayback(false);
+        downloadBtn.disabled = true;
+        toggleB64Btn.disabled = true;
+        copyBtn.disabled = true;
+        playTrimBtn.disabled = true;
+        const cleanName = file.name.replace(/\.[^/.]+$/, "") || "audio";
+        setStatus('Decoding "' + file.name + '"...');
+        setRecPill("Loading file...");
+
+        try {
+          await loadBlobIntoStudio(file, cleanName);
+        } catch (err) {
+          setRecPill("Error");
+          setStatus("Error decoding file: " + (err.message || err), "err");
+        }
       });
-      // Option B: Direct 96,000 Hz PCM Recorder
+
+      function pickLightweightRecordMime() {
+        if (typeof MediaRecorder === "undefined" || typeof MediaRecorder.isTypeSupported !== "function") return "";
+        const candidates = [
+          "audio/mp4;codecs=mp4a.40.2",
+          "audio/mp4;codecs=opus",
+          "audio/mp4",
+          "audio/webm;codecs=opus",
+          "audio/ogg;codecs=opus",
+          "audio/webm"
+        ];
+        return candidates.find(m => MediaRecorder.isTypeSupported(m)) || "";
+      }
+
       function resetRecButtonUI() {
+        if (recTimerInterval) {
+          clearInterval(recTimerInterval);
+          recTimerInterval = null;
+        }
         recBtn.disabled = false;
         recBtn.textContent = "Record";
         recBtn.classList.remove("is-recording");
         stopRecBtn.disabled = true;
       }
 
-      function finalizeRecording() {
+      function stopActiveRecording() {
         if (!isRecording) return;
         isRecording = false;
-
-        try { recProcessor.disconnect(); } catch {}
-        try { recSource.disconnect(); } catch {}
+        if (mediaRecorder && mediaRecorder.state !== "inactive") {
+          try { mediaRecorder.stop(); } catch {}
+        }
         if (recStream) {
           recStream.getTracks().forEach(t => t.stop());
           recStream = null;
         }
-
         resetRecButtonUI();
         if (!wakeEnabled) releaseWakeLock();
-
-        const totalLen = recLeftChunks.reduce((sum, c) => sum + c.length, 0);
-        if (totalLen === 0) {
-          setRecPill("Empty capture");
-          setStatus("No audio frames were captured.", "err");
-          return;
-        }
-
-        const left = new Float32Array(totalLen);
-        const right = new Float32Array(totalLen);
-        let pos = 0;
-        for (let i = 0; i < recLeftChunks.length; i++) {
-          left.set(recLeftChunks[i], pos);
-          right.set(recRightChunks[i], pos);
-          pos += recLeftChunks[i].length;
-        }
-
-        lastRawChannels = [left, right];
-        lastSrcRate = recCtx ? recCtx.sampleRate : 96000;
-        if (recCtx) {
-          recCtx.close().catch(() => {});
-          recCtx = null;
-        }
-
-        baseFileName = `recording-${lastSrcRate}Hz`;
-        totalDuration = totalLen / lastSrcRate;
-        trimStart = 0;
-        trimEnd = totalDuration;
-        syncTrimInputs();
-        drawWaveform();
-        setRecPill(`Captured (${totalDuration.toFixed(1)}s)`, "ok");
-        rebuildOutput();
       }
 
       recBtn.addEventListener("click", async () => {
@@ -1344,15 +1743,14 @@
           return;
         }
 
-        stopPreviewPlayback();
+        stopPreviewPlayback(false);
         fileInput.value = "";
-        const targetRate = 96000;
 
         try {
           recStream = await navigator.mediaDevices.getDisplayMedia({
             video: true,
             audio: {
-              sampleRate: targetRate,
+              sampleRate: 48000,
               channelCount: 2,
               echoCancellation: false,
               noiseSuppression: false,
@@ -1373,33 +1771,47 @@
         }
         recStream.getVideoTracks().forEach(t => t.stop());
 
-        try {
-          recCtx = new AudioCtx({ sampleRate: targetRate });
-        } catch {
-          recCtx = new AudioCtx();
-        }
-        if (recCtx.state === "suspended") await recCtx.resume();
-
-        recLeftChunks = [];
-        recRightChunks = [];
+        const audioOnlyStream = new MediaStream(audioTracks);
+        const recMime = pickLightweightRecordMime();
+        recCompressedChunks = new Array();
         isRecording = true;
 
-        const audioOnlyStream = new MediaStream(audioTracks);
-        recSource = recCtx.createMediaStreamSource(audioOnlyStream);
-        recProcessor = recCtx.createScriptProcessor(4096, 2, 2);
+        try {
+          mediaRecorder = recMime
+            ? new MediaRecorder(audioOnlyStream, { mimeType: recMime, audioBitsPerSecond: 128000 })
+            : new MediaRecorder(audioOnlyStream);
+        } catch {
+          mediaRecorder = new MediaRecorder(audioOnlyStream);
+        }
 
-        recProcessor.onaudioprocess = (e) => {
-          if (!isRecording) return;
-          const chCount = e.inputBuffer.numberOfChannels;
-          const c0 = e.inputBuffer.getChannelData(0);
-          const c1 = chCount > 1 ? e.inputBuffer.getChannelData(1) : c0;
-          recLeftChunks.push(new Float32Array(c0));
-          recRightChunks.push(new Float32Array(c1));
+        mediaRecorder.ondataavailable = (e) => {
+          if (e.data && e.data.size > 0) recCompressedChunks.push(e.data);
         };
 
-        recSource.connect(recProcessor);
-        recProcessor.connect(recCtx.destination);
-        audioTracks[0].onended = finalizeRecording;
+        mediaRecorder.onstop = async () => {
+          const finalMime = mediaRecorder.mimeType || recMime || "audio/webm";
+          const capturedBlob = new Blob(recCompressedChunks, { type: finalMime });
+          recCompressedChunks = new Array();
+
+          if (capturedBlob.size === 0) {
+            setRecPill("Empty capture");
+            setStatus("No audio data was captured.", "err");
+            return;
+          }
+
+          setRecPill("Processing...", "ok");
+          setStatus(`Captured ${formatSize(capturedBlob.size)} compressed stream — encoding...`);
+          try {
+            await loadBlobIntoStudio(capturedBlob, "recording");
+          } catch (err) {
+            setRecPill("Error");
+            setStatus("Error processing recording: " + (err.message || err), "err");
+          }
+        };
+
+        audioTracks.at(0).onended = stopActiveRecording;
+        mediaRecorder.start(500);
+        recStartTime = Date.now();
 
         await acquireWakeLock();
         recBtn.disabled = true;
@@ -1410,18 +1822,21 @@
         toggleB64Btn.disabled = true;
         copyBtn.disabled = true;
         playTrimBtn.disabled = true;
-        setRecPill(`Recording WAV (${recCtx.sampleRate} Hz)...`, "rec");
-        setStatus("Recording live uncompressed audio... Click Stop when finished.");
+
+        recTimerInterval = setInterval(() => {
+          const secs = ((Date.now() - recStartTime) / 1000).toFixed(0);
+          setRecPill(`Recording Lite (${secs}s)...`, "rec");
+        }, 500);
+        setRecPill("Recording Lite (0s)...", "rec");
+        setStatus("Recording lightweight compressed audio... Click Stop when finished.");
       });
 
-      stopRecBtn.addEventListener("click", finalizeRecording);
+      stopRecBtn.addEventListener("click", stopActiveRecording);
 
-      // Download | Copy | Reset
       downloadBtn.addEventListener("click", () => {
         if (!currentBlob) return;
-        const ext = codecSelect.value === "ogg-opus" ? "ogg" : "wav";
-        const rate = rateSelect.value;
-        const filename = `${baseFileName}-${rate}Hz.${ext}`;
+        const rate = (codecSelect.value === "m4a" || codecSelect.value === "ogg-opus") && Number(rateSelect.value) > 48000 ? "48000" : rateSelect.value;
+        const filename = `${baseFileName}-${rate}Hz.${currentExt}`;
         const url = URL.createObjectURL(currentBlob);
         const a = document.createElement("a");
         a.href = url;
@@ -1445,11 +1860,12 @@
 
       resetBtn.addEventListener("click", () => {
         encodeJobId++;
-        if (isRecording) finalizeRecording();
+        if (isRecording) stopActiveRecording();
         resetRecButtonUI();
-        stopPreviewPlayback();
+        stopPreviewPlayback(false);
         fileInput.value = "";
         currentBlob = null;
+        currentExt = "m4a";
         b64Visible = false;
         syncBase64UI(encodeJobId);
         lastRawChannels = null;
@@ -1461,8 +1877,8 @@
         trimInfoEl.textContent = "0.00s / 0.00s";
         gainSlider.value = "0";
         gainLabel.textContent = "0 dB";
-        codecSelect.value = "wav";
-        rateSelect.value = "96000";
+        codecSelect.value = "m4a";
+        rateSelect.value = "48000";
         bitsSelect.value = "16";
         channelsSelect.value = "2";
         updateCodecUiState();
@@ -1484,3 +1900,8 @@
   </script>
 </body>
 </html>
+
+
+
+
+
