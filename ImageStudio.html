@@ -17,6 +17,7 @@
       --ok: #2e7d32;
       --danger: #c62828;
       --radius: 12px;
+      --session-border: 0%;
     }
 
     * { box-sizing: border-box; }
@@ -167,7 +168,7 @@
       padding: 1rem;
     }
 
-    .edge-frame {
+    .border-frame {
       position: relative;
       display: inline-block;
       overflow: hidden;
@@ -175,31 +176,22 @@
       max-width: 100%;
       max-height: 66vh;
       box-shadow: 0 18px 50px rgba(0, 0, 0, 0.55);
+      background: #000000;
     }
 
-    .edge-frame img.base-img {
+    .border-frame img {
       display: block;
       max-width: 100%;
       max-height: 66vh;
       object-fit: contain;
     }
 
-    .edge-frame img.edge-blur-layer {
+    .border-frame::after {
+      content: "";
       position: absolute;
       inset: 0;
-      width: 100%;
-      height: 100%;
-      object-fit: contain;
-      filter: blur(28px) saturate(1.15);
       pointer-events: none;
-      -webkit-mask-image:
-        linear-gradient(to right, #000 0%, #000 13%, transparent 13%, transparent 87%, #000 87%, #000 100%),
-        linear-gradient(to bottom, #000 0%, #000 13%, transparent 13%, transparent 87%, #000 87%, #000 100%);
-      -webkit-mask-composite: source-over;
-      mask-image:
-        linear-gradient(to right, #000 0%, #000 13%, transparent 13%, transparent 87%, #000 87%, #000 100%),
-        linear-gradient(to bottom, #000 0%, #000 13%, transparent 13%, transparent 87%, #000 87%, #000 100%);
-      mask-composite: add;
+      border: var(--session-border) solid #000000;
     }
 
     .placeholder {
@@ -227,6 +219,44 @@
       gap: 0.75rem;
       font-size: 0.88rem;
       color: var(--muted);
+    }
+
+    .border-bar {
+      margin-top: 0.95rem;
+      padding-top: 0.9rem;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.85rem;
+    }
+
+    .border-controls {
+      display: flex;
+      flex: 1 1 320px;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .border-controls label {
+      margin: 0;
+      white-space: nowrap;
+    }
+
+    .border-controls input[type="range"] {
+      flex: 1;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .border-value {
+      min-width: 3.2rem;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+      color: var(--text);
+      font-weight: 600;
+      font-size: 0.9rem;
     }
 
     .stage-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
@@ -263,32 +293,22 @@
       width: 100%;
       aspect-ratio: 1 / 1;
       overflow: hidden;
-      background: #0e1015;
+      background: #000000;
     }
 
-    .thumb-crop img.base-img {
+    .thumb-crop img {
       width: 100%;
       height: 100%;
       object-fit: cover;
       display: block;
     }
 
-    .thumb-crop img.edge-blur-layer {
+    .thumb-crop::after {
+      content: "";
       position: absolute;
       inset: 0;
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      filter: blur(18px) saturate(1.15);
       pointer-events: none;
-      -webkit-mask-image:
-        linear-gradient(to right, #000 0%, #000 13%, transparent 13%, transparent 87%, #000 87%, #000 100%),
-        linear-gradient(to bottom, #000 0%, #000 13%, transparent 13%, transparent 87%, #000 87%, #000 100%);
-      -webkit-mask-composite: source-over;
-      mask-image:
-        linear-gradient(to right, #000 0%, #000 13%, transparent 13%, transparent 87%, #000 87%, #000 100%),
-        linear-gradient(to bottom, #000 0%, #000 13%, transparent 13%, transparent 87%, #000 87%, #000 100%);
-      mask-composite: add;
+      border: var(--session-border) solid #000000;
     }
 
     .thumb-meta {
@@ -420,9 +440,8 @@
           <div id="placeholder" class="placeholder">
             Pick a style and size, then click <strong>Run Hybrid</strong>. Pollinations runs first; if it fails, it falls back to Perchance's text-to-image plugin demo in a new tab.
           </div>
-          <div id="outputWrap" class="edge-frame" hidden>
-            <img id="output" class="base-img" alt="Generated image" crossorigin="anonymous" />
-            <img id="outputBlur" class="edge-blur-layer" alt="" aria-hidden="true" crossorigin="anonymous" />
+          <div id="outputWrap" class="border-frame" hidden>
+            <img id="output" alt="Generated image" crossorigin="anonymous" />
           </div>
         </div>
 
@@ -433,6 +452,15 @@
             <button id="inspectBtn" class="btn-ghost" type="button" disabled>Inspect</button>
             <button id="downloadBtn" class="btn-save" type="button" disabled>Save PNG</button>
           </div>
+        </div>
+
+        <div class="border-bar">
+          <div class="border-controls">
+            <label for="borderRange">Session #000000 Border</label>
+            <input id="borderRange" type="range" min="0" max="50" step="1" value="0" />
+            <span id="borderValue" class="border-value">0%</span>
+          </div>
+          <button id="updateBorderBtn" class="btn-ghost" type="button">Update</button>
         </div>
       </div>
 
@@ -449,9 +477,8 @@
   <dialog id="lightbox">
     <div class="lightbox-body">
       <div class="lightbox-stage">
-        <div class="edge-frame">
-          <img id="lightboxImg" class="base-img" alt="Inspected image" crossorigin="anonymous" />
-          <img id="lightboxBlur" class="edge-blur-layer" alt="" aria-hidden="true" crossorigin="anonymous" />
+        <div class="border-frame">
+          <img id="lightboxImg" alt="Inspected image" crossorigin="anonymous" />
         </div>
       </div>
       <div>
@@ -472,9 +499,9 @@
 
   <script>
     const PERCHANCE_FALLBACK_URL = "https://perchance.org/text-to-image-plugin-demo";
-    const STORAGE_KEY = "ai_image_studio_hybrid_v3";
+    const STORAGE_KEY = "ai_image_studio_hybrid_v4";
+    const BORDER_STORAGE_KEY = "ai_image_studio_session_border_v1";
     const TIMEOUT_MS = 45_000;
-    const EDGE_BAND = 0.13;
 
     const styleBoosts = {
       none: "",
@@ -503,7 +530,9 @@
       placeholder: $("placeholder"),
       outputWrap: $("outputWrap"),
       output: $("output"),
-      outputBlur: $("outputBlur"),
+      borderRange: $("borderRange"),
+      borderValue: $("borderValue"),
+      updateBorderBtn: $("updateBorderBtn"),
       status: $("status"),
       inspectBtn: $("inspectBtn"),
       downloadBtn: $("downloadBtn"),
@@ -512,7 +541,6 @@
       galleryGrid: $("galleryGrid"),
       lightbox: $("lightbox"),
       lightboxImg: $("lightboxImg"),
-      lightboxBlur: $("lightboxBlur"),
       metaPrompt: $("metaPrompt"),
       metaDetails: $("metaDetails"),
       closeLightboxBtn: $("closeLightboxBtn"),
@@ -523,9 +551,37 @@
 
     let history = loadHistory();
     let activeId = history[0]?.id ?? null;
+    let sessionBorderPct = loadSessionBorder();
     let lastStyledPrompt = "";
     let controller = null;
     let timer = null;
+
+    function loadSessionBorder() {
+      try {
+        const saved = Number(sessionStorage.getItem(BORDER_STORAGE_KEY));
+        if (Number.isFinite(saved) && saved >= 0 && saved <= 50) return Math.round(saved);
+      } catch {}
+      return 0;
+    }
+
+    function applySessionBorder(pct, persist = false) {
+      const clamped = Math.max(0, Math.min(50, Math.round(Number(pct) || 0)));
+      sessionBorderPct = clamped;
+      document.documentElement.style.setProperty("--session-border", `${clamped}%`);
+      els.borderRange.value = String(clamped);
+      els.borderValue.textContent = `${clamped}%`;
+      if (persist) {
+        try {
+          sessionStorage.setItem(BORDER_STORAGE_KEY, String(clamped));
+        } catch {}
+      }
+      if (activeId) {
+        const item = history.find((h) => h.id === activeId);
+        if (item) {
+          els.status.textContent = `${item.provider} · ${item.style} · ${item.size} · Seed ${item.seed} · Border ${sessionBorderPct}%`;
+        }
+      }
+    }
 
     function loadHistory() {
       try {
@@ -573,19 +629,26 @@
         if (!res.ok) throw new Error(`Pollinations HTTP ${res.status}`);
         const blob = await res.blob();
         if (!blob.type.startsWith("image/")) throw new Error("Non-image response");
-        return await renderEdgeBlurredDataUrl(blob);
+        return await blobToDataUrl(blob);
       } finally {
         clearTimeout(t);
         parentSignal.removeEventListener("abort", onAbort);
       }
     }
 
-    function renderEdgeBlurredDataUrl(blobOrUrl) {
+    function blobToDataUrl(blob) {
       return new Promise((resolve, reject) => {
-        const isBlob = blobOrUrl instanceof Blob;
-        const src = isBlob ? URL.createObjectURL(blobOrUrl) : blobOrUrl;
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(new Error("Failed to read image blob"));
+        reader.readAsDataURL(blob);
+      });
+    }
+
+    function renderBorderedPngDataUrl(src, borderPct) {
+      return new Promise((resolve, reject) => {
         const img = new Image();
-        if (!isBlob) img.crossOrigin = "anonymous";
+        img.crossOrigin = "anonymous";
 
         img.onload = () => {
           try {
@@ -593,59 +656,48 @@
             const h = img.naturalHeight || img.height;
             if (!w || !h) throw new Error("Invalid image dimensions");
 
-            const baseCanvas = document.createElement("canvas");
-            baseCanvas.width = w;
-            baseCanvas.height = h;
-            const baseCtx = baseCanvas.getContext("2d");
-            baseCtx.drawImage(img, 0, 0, w, h);
+            const canvas = document.createElement("canvas");
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext("2d");
 
-            const blurCanvas = document.createElement("canvas");
-            blurCanvas.width = w;
-            blurCanvas.height = h;
-            const blurCtx = blurCanvas.getContext("2d");
-            const radius = Math.max(18, Math.round(Math.min(w, h) * 0.045));
-            blurCtx.filter = `blur(${radius}px) saturate(1.15)`;
-            blurCtx.drawImage(img, -radius, -radius, w + radius * 2, h + radius * 2);
+            ctx.drawImage(img, 0, 0, w, h);
 
-            const bandX = Math.round(w * EDGE_BAND);
-            const bandY = Math.round(h * EDGE_BAND);
+            const clamped = Math.max(0, Math.min(50, Number(borderPct) || 0));
+            if (clamped > 0) {
+              const bx = Math.round(w * (clamped / 100));
+              const by = Math.round(h * (clamped / 100));
+              ctx.fillStyle = "#000000";
+              ctx.fillRect(0, 0, w, by);
+              ctx.fillRect(0, h - by, w, by);
+              ctx.fillRect(0, 0, bx, h);
+              ctx.fillRect(w - bx, 0, bx, h);
+            }
 
-            const maskCanvas = document.createElement("canvas");
-            maskCanvas.width = w;
-            maskCanvas.height = h;
-            const mCtx = maskCanvas.getContext("2d");
-            mCtx.fillStyle = "#fff";
-            mCtx.fillRect(0, 0, w, bandY);
-            mCtx.fillRect(0, h - bandY, w, bandY);
-            mCtx.fillRect(0, 0, bandX, h);
-            mCtx.fillRect(w - bandX, 0, bandX, h);
-
-            blurCtx.globalCompositeOperation = "destination-in";
-            blurCtx.drawImage(maskCanvas, 0, 0);
-
-            baseCtx.drawImage(blurCanvas, 0, 0);
-            resolve(baseCanvas.toDataURL("image/png"));
+            resolve(canvas.toDataURL("image/png"));
           } catch (e) {
             reject(e);
-          } finally {
-            if (isBlob) URL.revokeObjectURL(src);
           }
         };
 
-        img.onerror = () => {
-          if (isBlob) URL.revokeObjectURL(src);
-          reject(new Error("Failed to decode image"));
-        };
-
+        img.onerror = () => reject(new Error("Failed to load image for export"));
         img.src = src;
       });
     }
 
-    function downloadDataOrUrl(src, filename) {
-      const link = document.createElement("a");
-      link.href = src;
-      link.download = filename;
-      link.click();
+    async function downloadWithSessionBorder(src, filename) {
+      try {
+        const bordered = await renderBorderedPngDataUrl(src, sessionBorderPct);
+        const link = document.createElement("a");
+        link.href = bordered;
+        link.download = filename;
+        link.click();
+      } catch {
+        const link = document.createElement("a");
+        link.href = src;
+        link.download = filename;
+        link.click();
+      }
     }
 
     function startTimer(label) {
@@ -668,10 +720,9 @@
       els.placeholder.hidden = true;
       els.outputWrap.hidden = false;
       els.output.src = item.image;
-      els.outputBlur.src = item.image;
       els.inspectBtn.disabled = false;
       els.downloadBtn.disabled = false;
-      els.status.textContent = `${item.provider} · ${item.style} · ${item.size} · Seed ${item.seed}`;
+      els.status.textContent = `${item.provider} · ${item.style} · ${item.size} · Seed ${item.seed} · Border ${sessionBorderPct}%`;
       renderGallery();
     }
 
@@ -689,19 +740,11 @@
         crop.className = "thumb-crop";
 
         const img = document.createElement("img");
-        img.className = "base-img";
         img.src = item.image;
         img.alt = item.prompt;
         img.loading = "lazy";
 
-        const blur = document.createElement("img");
-        blur.className = "edge-blur-layer";
-        blur.src = item.image;
-        blur.alt = "";
-        blur.setAttribute("aria-hidden", "true");
-        blur.loading = "lazy";
-
-        crop.append(img, blur);
+        crop.appendChild(img);
 
         const meta = document.createElement("div");
         meta.className = "thumb-meta";
@@ -747,10 +790,10 @@
       startTimer("Generating with Pollinations");
 
       try {
-        const processedDataUrl = await fetchPollinationsImage(finalPrompt, width, height, seed, controller.signal);
+        const imageDataUrl = await fetchPollinationsImage(finalPrompt, width, height, seed, controller.signal);
         const item = {
           id: crypto.randomUUID(),
-          image: processedDataUrl,
+          image: imageDataUrl,
           prompt: rawPrompt,
           finalPrompt,
           style: styleKey,
@@ -763,7 +806,7 @@
         history = history.slice(0, 24);
         saveHistory();
         selectItem(item.id);
-        els.status.textContent = "Done! (Pollinations)";
+        els.status.textContent = `Done! (Pollinations · Border ${sessionBorderPct}%)`;
       } catch (err) {
         if (controller.signal.aborted) {
           els.status.textContent = "Cancelled.";
@@ -790,9 +833,8 @@
       const item = history.find((h) => h.id === activeId);
       if (!item) return;
       els.lightboxImg.src = item.image;
-      els.lightboxBlur.src = item.image;
       els.metaPrompt.innerHTML = `<strong>Prompt:</strong> ${escapeHtml(item.prompt)}<br><strong>Styled:</strong> ${escapeHtml(item.finalPrompt)}`;
-      els.metaDetails.innerHTML = `<strong>Route:</strong> ${escapeHtml(item.provider)} · <strong>Style:</strong> ${escapeHtml(item.style)} · <strong>Size:</strong> ${escapeHtml(item.size)} · <strong>Seed:</strong> ${item.seed}`;
+      els.metaDetails.innerHTML = `<strong>Route:</strong> ${escapeHtml(item.provider)} · <strong>Style:</strong> ${escapeHtml(item.style)} · <strong>Size:</strong> ${escapeHtml(item.size)} · <strong>Seed:</strong> ${item.seed} · <strong>Border:</strong> ${sessionBorderPct}%`;
       els.copyPromptBtn.onclick = () => navigator.clipboard?.writeText(item.prompt);
       els.reuseSeedBtn.onclick = () => {
         els.randomizeSeed.checked = false;
@@ -800,7 +842,7 @@
         els.prompt.value = item.prompt;
         els.lightbox.close();
       };
-      els.lightboxDownloadBtn.onclick = () => downloadDataOrUrl(item.image, `studio-${item.seed}.png`);
+      els.lightboxDownloadBtn.onclick = () => downloadWithSessionBorder(item.image, `studio-b${sessionBorderPct}-${item.seed}.png`);
       els.lightbox.showModal();
     }
 
@@ -808,6 +850,16 @@
       const raw = els.prompt.value.trim();
       return raw ? raw + (styleBoosts[els.style.value] || "") : lastStyledPrompt;
     }
+
+    els.borderRange.addEventListener("input", () => {
+      applySessionBorder(els.borderRange.value, false);
+    });
+
+    els.updateBorderBtn.addEventListener("click", () => {
+      applySessionBorder(els.borderRange.value, true);
+      renderGallery();
+      els.status.textContent = `Updated session border to ${sessionBorderPct}% for all images.`;
+    });
 
     els.openPerchanceBtn.addEventListener("click", () => {
       openPerchanceFallback(currentStyledPrompt());
@@ -822,41 +874,21 @@
     els.importUrlBtn.addEventListener("click", () => {
       const url = prompt("Paste an image URL from Perchance Plugin Demo or elsewhere:");
       if (!url) return;
-      renderEdgeBlurredDataUrl(url)
-        .then((processed) => {
-          const item = {
-            id: crypto.randomUUID(),
-            image: processed,
-            prompt: els.prompt.value.trim() || "Imported image",
-            finalPrompt: currentStyledPrompt() || "Imported image",
-            style: els.style.value,
-            size: els.size.value,
-            seed: Number(els.seed.value) || 0,
-            provider: "Perchance Demo (imported)",
-            createdAt: new Date().toISOString()
-          };
-          history.unshift(item);
-          history = history.slice(0, 24);
-          saveHistory();
-          selectItem(item.id);
-        })
-        .catch(() => {
-          const item = {
-            id: crypto.randomUUID(),
-            image: url,
-            prompt: els.prompt.value.trim() || "Imported image",
-            finalPrompt: currentStyledPrompt() || "Imported image",
-            style: els.style.value,
-            size: els.size.value,
-            seed: Number(els.seed.value) || 0,
-            provider: "Perchance Demo (overlay)",
-            createdAt: new Date().toISOString()
-          };
-          history.unshift(item);
-          history = history.slice(0, 24);
-          saveHistory();
-          selectItem(item.id);
-        });
+      const item = {
+        id: crypto.randomUUID(),
+        image: url,
+        prompt: els.prompt.value.trim() || "Imported image",
+        finalPrompt: currentStyledPrompt() || "Imported image",
+        style: els.style.value,
+        size: els.size.value,
+        seed: Number(els.seed.value) || 0,
+        provider: "Perchance Demo (imported)",
+        createdAt: new Date().toISOString()
+      };
+      history.unshift(item);
+      history = history.slice(0, 24);
+      saveHistory();
+      selectItem(item.id);
     });
 
     els.generateBtn.addEventListener("click", runHybrid);
@@ -868,7 +900,7 @@
     els.closeLightboxBtn.addEventListener("click", () => els.lightbox.close());
     els.downloadBtn.addEventListener("click", () => {
       const item = history.find((h) => h.id === activeId);
-      if (item) downloadDataOrUrl(item.image, `studio-${item.seed}.png`);
+      if (item) downloadWithSessionBorder(item.image, `studio-b${sessionBorderPct}-${item.seed}.png`);
     });
     els.clearHistoryBtn.addEventListener("click", () => {
       history = [];
@@ -883,6 +915,7 @@
       renderGallery();
     });
 
+    applySessionBorder(sessionBorderPct, false);
     renderGallery();
     if (activeId) selectItem(activeId);
   </script>
