@@ -583,6 +583,23 @@
       } catch {}
     }
 
+    function wipeAllStudioStorage() {
+      for (const store of [localStorage, sessionStorage]) {
+        try {
+          const keysToRemove = [];
+          for (let i = 0; i < store.length; i += 1) {
+            const key = store.key(i);
+            if (key && key.startsWith("ai_image_studio_")) {
+              keysToRemove.push(key);
+            }
+          }
+          for (const key of keysToRemove) {
+            store.removeItem(key);
+          }
+        } catch {}
+      }
+    }
+
     function escapeHtml(str) {
       return str.replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
     }
@@ -883,16 +900,14 @@
       if (item) downloadWithSessionTrim(item.image, `studio-t${sessionTrimPct}-${item.seed}.png`);
     });
     els.clearHistoryBtn.addEventListener("click", () => {
+      controller?.abort(new Error("Cleared"));
+      stopTimer();
       history = [];
       activeId = null;
-      localStorage.removeItem(STORAGE_KEY);
-      els.outputWrap.hidden = true;
-      els.placeholder.hidden = false;
-      els.inspectBtn.disabled = true;
-      els.downloadBtn.disabled = true;
-      els.fallbackPerchanceBtn.hidden = true;
-      els.status.textContent = "History cleared.";
-      renderGallery();
+      sessionTrimPct = 0;
+      lastStyledPrompt = "";
+      wipeAllStudioStorage();
+      window.location.replace(window.location.pathname + window.location.search);
     });
 
     applySessionTrim(sessionTrimPct, false);
