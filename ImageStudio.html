@@ -17,7 +17,7 @@
       --ok: #2e7d32;
       --danger: #c62828;
       --radius: 12px;
-      --session-border: 0%;
+      --session-trim: 0%;
     }
 
     * { box-sizing: border-box; }
@@ -168,7 +168,7 @@
       padding: 1rem;
     }
 
-    .border-frame {
+    .trim-frame {
       position: relative;
       display: inline-block;
       overflow: hidden;
@@ -176,22 +176,14 @@
       max-width: 100%;
       max-height: 66vh;
       box-shadow: 0 18px 50px rgba(0, 0, 0, 0.55);
-      background: #000000;
     }
 
-    .border-frame img {
+    .trim-frame img {
       display: block;
       max-width: 100%;
       max-height: 66vh;
       object-fit: contain;
-    }
-
-    .border-frame::after {
-      content: "";
-      position: absolute;
-      inset: 0;
-      pointer-events: none;
-      border: var(--session-border) solid #000000;
+      clip-path: inset(var(--session-trim) var(--session-trim) var(--session-trim) var(--session-trim));
     }
 
     .placeholder {
@@ -221,7 +213,7 @@
       color: var(--muted);
     }
 
-    .border-bar {
+    .trim-bar {
       margin-top: 0.95rem;
       padding-top: 0.9rem;
       border-top: 1px solid var(--border);
@@ -232,25 +224,25 @@
       gap: 0.85rem;
     }
 
-    .border-controls {
+    .trim-controls {
       display: flex;
       flex: 1 1 320px;
       align-items: center;
       gap: 0.75rem;
     }
 
-    .border-controls label {
+    .trim-controls label {
       margin: 0;
       white-space: nowrap;
     }
 
-    .border-controls input[type="range"] {
+    .trim-controls input[type="range"] {
       flex: 1;
       accent-color: var(--accent);
       cursor: pointer;
     }
 
-    .border-value {
+    .trim-value {
       min-width: 3.2rem;
       text-align: right;
       font-variant-numeric: tabular-nums;
@@ -293,7 +285,7 @@
       width: 100%;
       aspect-ratio: 1 / 1;
       overflow: hidden;
-      background: #000000;
+      background: #0e1015;
     }
 
     .thumb-crop img {
@@ -301,14 +293,7 @@
       height: 100%;
       object-fit: cover;
       display: block;
-    }
-
-    .thumb-crop::after {
-      content: "";
-      position: absolute;
-      inset: 0;
-      pointer-events: none;
-      border: var(--session-border) solid #000000;
+      clip-path: inset(var(--session-trim) var(--session-trim) var(--session-trim) var(--session-trim));
     }
 
     .thumb-meta {
@@ -440,7 +425,7 @@
           <div id="placeholder" class="placeholder">
             Pick a style and size, then click <strong>Run Hybrid</strong>. Pollinations runs first; if it fails, it falls back to Perchance's text-to-image plugin demo in a new tab.
           </div>
-          <div id="outputWrap" class="border-frame" hidden>
+          <div id="outputWrap" class="trim-frame" hidden>
             <img id="output" alt="Generated image" crossorigin="anonymous" />
           </div>
         </div>
@@ -454,13 +439,13 @@
           </div>
         </div>
 
-        <div class="border-bar">
-          <div class="border-controls">
-            <label for="borderRange">Session #000000 Border</label>
-            <input id="borderRange" type="range" min="0" max="50" step="1" value="0" />
-            <span id="borderValue" class="border-value">0%</span>
+        <div class="trim-bar">
+          <div class="trim-controls">
+            <label for="trimRange">Session Trim</label>
+            <input id="trimRange" type="range" min="0" max="50" step="1" value="0" />
+            <span id="trimValue" class="trim-value">0%</span>
           </div>
-          <button id="updateBorderBtn" class="btn-ghost" type="button">Update</button>
+          <button id="updateTrimBtn" class="btn-ghost" type="button">Update</button>
         </div>
       </div>
 
@@ -477,7 +462,7 @@
   <dialog id="lightbox">
     <div class="lightbox-body">
       <div class="lightbox-stage">
-        <div class="border-frame">
+        <div class="trim-frame">
           <img id="lightboxImg" alt="Inspected image" crossorigin="anonymous" />
         </div>
       </div>
@@ -499,8 +484,8 @@
 
   <script>
     const PERCHANCE_FALLBACK_URL = "https://perchance.org/text-to-image-plugin-demo";
-    const STORAGE_KEY = "ai_image_studio_hybrid_v4";
-    const BORDER_STORAGE_KEY = "ai_image_studio_session_border_v1";
+    const STORAGE_KEY = "ai_image_studio_hybrid_v5";
+    const TRIM_STORAGE_KEY = "ai_image_studio_session_trim_v1";
     const TIMEOUT_MS = 45_000;
 
     const styleBoosts = {
@@ -530,9 +515,9 @@
       placeholder: $("placeholder"),
       outputWrap: $("outputWrap"),
       output: $("output"),
-      borderRange: $("borderRange"),
-      borderValue: $("borderValue"),
-      updateBorderBtn: $("updateBorderBtn"),
+      trimRange: $("trimRange"),
+      trimValue: $("trimValue"),
+      updateTrimBtn: $("updateTrimBtn"),
       status: $("status"),
       inspectBtn: $("inspectBtn"),
       downloadBtn: $("downloadBtn"),
@@ -551,34 +536,34 @@
 
     let history = loadHistory();
     let activeId = history[0]?.id ?? null;
-    let sessionBorderPct = loadSessionBorder();
+    let sessionTrimPct = loadSessionTrim();
     let lastStyledPrompt = "";
     let controller = null;
     let timer = null;
 
-    function loadSessionBorder() {
+    function loadSessionTrim() {
       try {
-        const saved = Number(sessionStorage.getItem(BORDER_STORAGE_KEY));
+        const saved = Number(sessionStorage.getItem(TRIM_STORAGE_KEY));
         if (Number.isFinite(saved) && saved >= 0 && saved <= 50) return Math.round(saved);
       } catch {}
       return 0;
     }
 
-    function applySessionBorder(pct, persist = false) {
+    function applySessionTrim(pct, persist = false) {
       const clamped = Math.max(0, Math.min(50, Math.round(Number(pct) || 0)));
-      sessionBorderPct = clamped;
-      document.documentElement.style.setProperty("--session-border", `${clamped}%`);
-      els.borderRange.value = String(clamped);
-      els.borderValue.textContent = `${clamped}%`;
+      sessionTrimPct = clamped;
+      document.documentElement.style.setProperty("--session-trim", `${clamped}%`);
+      els.trimRange.value = String(clamped);
+      els.trimValue.textContent = `${clamped}%`;
       if (persist) {
         try {
-          sessionStorage.setItem(BORDER_STORAGE_KEY, String(clamped));
+          sessionStorage.setItem(TRIM_STORAGE_KEY, String(clamped));
         } catch {}
       }
       if (activeId) {
         const item = history.find((h) => h.id === activeId);
         if (item) {
-          els.status.textContent = `${item.provider} · ${item.style} · ${item.size} · Seed ${item.seed} · Border ${sessionBorderPct}%`;
+          els.status.textContent = `${item.provider} · ${item.style} · ${item.size} · Seed ${item.seed} · Trim ${sessionTrimPct}%`;
         }
       }
     }
@@ -645,7 +630,7 @@
       });
     }
 
-    function renderBorderedPngDataUrl(src, borderPct) {
+    function renderTrimmedPngDataUrl(src, trimPct) {
       return new Promise((resolve, reject) => {
         const img = new Image();
         img.crossOrigin = "anonymous";
@@ -656,23 +641,17 @@
             const h = img.naturalHeight || img.height;
             if (!w || !h) throw new Error("Invalid image dimensions");
 
+            const clamped = Math.max(0, Math.min(50, Number(trimPct) || 0));
+            const tx = Math.round(w * (clamped / 100));
+            const ty = Math.round(h * (clamped / 100));
+            const cw = Math.max(1, w - tx * 2);
+            const ch = Math.max(1, h - ty * 2);
+
             const canvas = document.createElement("canvas");
-            canvas.width = w;
-            canvas.height = h;
+            canvas.width = cw;
+            canvas.height = ch;
             const ctx = canvas.getContext("2d");
-
-            ctx.drawImage(img, 0, 0, w, h);
-
-            const clamped = Math.max(0, Math.min(50, Number(borderPct) || 0));
-            if (clamped > 0) {
-              const bx = Math.round(w * (clamped / 100));
-              const by = Math.round(h * (clamped / 100));
-              ctx.fillStyle = "#000000";
-              ctx.fillRect(0, 0, w, by);
-              ctx.fillRect(0, h - by, w, by);
-              ctx.fillRect(0, 0, bx, h);
-              ctx.fillRect(w - bx, 0, bx, h);
-            }
+            ctx.drawImage(img, tx, ty, cw, ch, 0, 0, cw, ch);
 
             resolve(canvas.toDataURL("image/png"));
           } catch (e) {
@@ -685,11 +664,11 @@
       });
     }
 
-    async function downloadWithSessionBorder(src, filename) {
+    async function downloadWithSessionTrim(src, filename) {
       try {
-        const bordered = await renderBorderedPngDataUrl(src, sessionBorderPct);
+        const trimmed = await renderTrimmedPngDataUrl(src, sessionTrimPct);
         const link = document.createElement("a");
-        link.href = bordered;
+        link.href = trimmed;
         link.download = filename;
         link.click();
       } catch {
@@ -722,7 +701,7 @@
       els.output.src = item.image;
       els.inspectBtn.disabled = false;
       els.downloadBtn.disabled = false;
-      els.status.textContent = `${item.provider} · ${item.style} · ${item.size} · Seed ${item.seed} · Border ${sessionBorderPct}%`;
+      els.status.textContent = `${item.provider} · ${item.style} · ${item.size} · Seed ${item.seed} · Trim ${sessionTrimPct}%`;
       renderGallery();
     }
 
@@ -806,7 +785,7 @@
         history = history.slice(0, 24);
         saveHistory();
         selectItem(item.id);
-        els.status.textContent = `Done! (Pollinations · Border ${sessionBorderPct}%)`;
+        els.status.textContent = `Done! (Pollinations · Trim ${sessionTrimPct}%)`;
       } catch (err) {
         if (controller.signal.aborted) {
           els.status.textContent = "Cancelled.";
@@ -834,7 +813,7 @@
       if (!item) return;
       els.lightboxImg.src = item.image;
       els.metaPrompt.innerHTML = `<strong>Prompt:</strong> ${escapeHtml(item.prompt)}<br><strong>Styled:</strong> ${escapeHtml(item.finalPrompt)}`;
-      els.metaDetails.innerHTML = `<strong>Route:</strong> ${escapeHtml(item.provider)} · <strong>Style:</strong> ${escapeHtml(item.style)} · <strong>Size:</strong> ${escapeHtml(item.size)} · <strong>Seed:</strong> ${item.seed} · <strong>Border:</strong> ${sessionBorderPct}%`;
+      els.metaDetails.innerHTML = `<strong>Route:</strong> ${escapeHtml(item.provider)} · <strong>Style:</strong> ${escapeHtml(item.style)} · <strong>Size:</strong> ${escapeHtml(item.size)} · <strong>Seed:</strong> ${item.seed} · <strong>Trim:</strong> ${sessionTrimPct}%`;
       els.copyPromptBtn.onclick = () => navigator.clipboard?.writeText(item.prompt);
       els.reuseSeedBtn.onclick = () => {
         els.randomizeSeed.checked = false;
@@ -842,7 +821,7 @@
         els.prompt.value = item.prompt;
         els.lightbox.close();
       };
-      els.lightboxDownloadBtn.onclick = () => downloadWithSessionBorder(item.image, `studio-b${sessionBorderPct}-${item.seed}.png`);
+      els.lightboxDownloadBtn.onclick = () => downloadWithSessionTrim(item.image, `studio-t${sessionTrimPct}-${item.seed}.png`);
       els.lightbox.showModal();
     }
 
@@ -851,14 +830,15 @@
       return raw ? raw + (styleBoosts[els.style.value] || "") : lastStyledPrompt;
     }
 
-    els.borderRange.addEventListener("input", () => {
-      applySessionBorder(els.borderRange.value, false);
+    els.trimRange.addEventListener("input", () => {
+      const clamped = Math.max(0, Math.min(50, Math.round(Number(els.trimRange.value) || 0)));
+      els.trimValue.textContent = `${clamped}%`;
     });
 
-    els.updateBorderBtn.addEventListener("click", () => {
-      applySessionBorder(els.borderRange.value, true);
+    els.updateTrimBtn.addEventListener("click", () => {
+      applySessionTrim(els.trimRange.value, true);
       renderGallery();
-      els.status.textContent = `Updated session border to ${sessionBorderPct}% for all images.`;
+      els.status.textContent = `Updated session trim to ${sessionTrimPct}% for all images.`;
     });
 
     els.openPerchanceBtn.addEventListener("click", () => {
@@ -900,7 +880,7 @@
     els.closeLightboxBtn.addEventListener("click", () => els.lightbox.close());
     els.downloadBtn.addEventListener("click", () => {
       const item = history.find((h) => h.id === activeId);
-      if (item) downloadWithSessionBorder(item.image, `studio-b${sessionBorderPct}-${item.seed}.png`);
+      if (item) downloadWithSessionTrim(item.image, `studio-t${sessionTrimPct}-${item.seed}.png`);
     });
     els.clearHistoryBtn.addEventListener("click", () => {
       history = [];
@@ -915,7 +895,7 @@
       renderGallery();
     });
 
-    applySessionBorder(sessionBorderPct, false);
+    applySessionTrim(sessionTrimPct, false);
     renderGallery();
     if (activeId) selectItem(activeId);
   </script>
