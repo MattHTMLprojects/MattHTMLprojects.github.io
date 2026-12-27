@@ -434,6 +434,7 @@
           <span id="status" aria-live="polite">Ready.</span>
           <div class="stage-actions">
             <button id="fallbackPerchanceBtn" class="btn-ghost" type="button" hidden>Fallback: Plugin Demo</button>
+            <button id="openTrimmedTabBtn" class="btn-ghost" type="button" disabled>Open Trimmed Tab</button>
             <button id="inspectBtn" class="btn-ghost" type="button" disabled>Inspect</button>
             <button id="downloadBtn" class="btn-save" type="button" disabled>Save PNG</button>
           </div>
@@ -474,6 +475,7 @@
         <div class="meta-kv" id="metaPrompt"></div>
         <div class="meta-kv" id="metaDetails"></div>
         <div class="stage-actions" style="margin-top: 1rem;">
+          <button id="lightboxOpenTabBtn" class="btn-ghost" type="button">Open Trimmed Tab</button>
           <button id="copyPromptBtn" class="btn-ghost" type="button">Copy Prompt</button>
           <button id="reuseSeedBtn" class="btn-ghost" type="button">Reuse Seed</button>
           <button id="lightboxDownloadBtn" class="btn-save" type="button">Download PNG</button>
@@ -519,6 +521,7 @@
       trimValue: $("trimValue"),
       updateTrimBtn: $("updateTrimBtn"),
       status: $("status"),
+      openTrimmedTabBtn: $("openTrimmedTabBtn"),
       inspectBtn: $("inspectBtn"),
       downloadBtn: $("downloadBtn"),
       historySection: $("historySection"),
@@ -529,6 +532,7 @@
       metaPrompt: $("metaPrompt"),
       metaDetails: $("metaDetails"),
       closeLightboxBtn: $("closeLightboxBtn"),
+      lightboxOpenTabBtn: $("lightboxOpenTabBtn"),
       copyPromptBtn: $("copyPromptBtn"),
       reuseSeedBtn: $("reuseSeedBtn"),
       lightboxDownloadBtn: $("lightboxDownloadBtn")
@@ -696,6 +700,30 @@
       }
     }
 
+    async function openTrimmedImageInTab(src) {
+      const tab = window.open("", "_blank", "noopener,noreferrer");
+      try {
+        const trimmedDataUrl = await renderTrimmedPngDataUrl(src, sessionTrimPct);
+        const res = await fetch(trimmedDataUrl);
+        const blob = await res.blob();
+        const blobUrl = URL.createObjectURL(blob);
+        if (tab) {
+          tab.location.replace(blobUrl);
+        } else {
+          window.open(blobUrl, "_blank", "noopener,noreferrer");
+        }
+        setTimeout(() => URL.revokeObjectURL(blobUrl), 60_000);
+        els.status.textContent = `Opened ${sessionTrimPct}% trimmed image in new tab.`;
+      } catch {
+        if (tab) {
+          tab.location.replace(src);
+        } else {
+          window.open(src, "_blank", "noopener,noreferrer");
+        }
+        els.status.textContent = "Opened raw source image (cross-origin import blocked canvas trim).";
+      }
+    }
+
     function startTimer(label) {
       const start = Date.now();
       clearInterval(timer);
@@ -716,6 +744,7 @@
       els.placeholder.hidden = true;
       els.outputWrap.hidden = false;
       els.output.src = item.image;
+      els.openTrimmedTabBtn.disabled = false;
       els.inspectBtn.disabled = false;
       els.downloadBtn.disabled = false;
       els.status.textContent = `${item.provider} · ${item.style} · ${item.size} · Seed ${item.seed} · Trim ${sessionTrimPct}%`;
@@ -831,6 +860,7 @@
       els.lightboxImg.src = item.image;
       els.metaPrompt.innerHTML = `<strong>Prompt:</strong> ${escapeHtml(item.prompt)}<br><strong>Styled:</strong> ${escapeHtml(item.finalPrompt)}`;
       els.metaDetails.innerHTML = `<strong>Route:</strong> ${escapeHtml(item.provider)} · <strong>Style:</strong> ${escapeHtml(item.style)} · <strong>Size:</strong> ${escapeHtml(item.size)} · <strong>Seed:</strong> ${item.seed} · <strong>Trim:</strong> ${sessionTrimPct}%`;
+      els.lightboxOpenTabBtn.onclick = () => openTrimmedImageInTab(item.image);
       els.copyPromptBtn.onclick = () => navigator.clipboard?.writeText(item.prompt);
       els.reuseSeedBtn.onclick = () => {
         els.randomizeSeed.checked = false;
@@ -886,6 +916,11 @@
       history = history.slice(0, 24);
       saveHistory();
       selectItem(item.id);
+    });
+
+    els.openTrimmedTabBtn.addEventListener("click", () => {
+      const item = history.find((h) => h.id === activeId);
+      if (item) openTrimmedImageInTab(item.image);
     });
 
     els.generateBtn.addEventListener("click", runHybrid);
