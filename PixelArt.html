@@ -166,7 +166,7 @@
     </div>
   </div>
 
-    <script type="module">
+  <script type="module">
     const MODEL_ID = "onnx-community/Qwen2.5-Coder-0.5B-Instruct";
     const CDN_URLS = [
       new URL("/@huggingface/transformers@3.4.0/dist/transformers.min.js", "https://unpkg.com").href,
@@ -187,11 +187,12 @@
     let currentWebpDataUrl = "";
     let generator = null;
     let loadPromise = null;
+    let cachedLib = null;
 
     const SYSTEM_PROMPT = [
       "You are a digital vector and pixel-style illustrator.",
       'Output ONLY valid, standalone <svg>...</svg> XML with width="400" height="400" viewBox="0 0 400 400" shape-rendering="crispEdges".',
-      "Use 15 to 30 layered <polygon>, <rect>, <path>, and <ellipse> shapes with clean dark outlines (#111827) and crisp 3-tone shading.",
+      "Use 10 to 18 layered <polygon>, <rect>, <path>, and <ellipse> shapes with clean dark outlines (#111827) and crisp 3-tone shading.",
       "Do NOT include markdown fences, scripts, or commentary."
     ].join(" ");
 
@@ -262,10 +263,12 @@
     }
 
     async function loadTransformersLib() {
+      if (cachedLib) return cachedLib;
       let lastErr;
       for (const url of CDN_URLS) {
         try {
-          return await import(url);
+          cachedLib = await import(url);
+          return cachedLib;
         } catch (err) {
           lastErr = err;
         }
@@ -273,11 +276,21 @@
       throw new Error("Could not reach AI engine CDNs: " + (lastErr?.message || "network timeout"));
     }
 
+    async function detectBestDevice() {
+      if (!navigator.gpu) return "wasm";
+      try {
+        const adapter = await navigator.gpu.requestAdapter();
+        return adapter ? "webgpu" : "wasm";
+      } catch {
+        return "wasm";
+      }
+    }
+
     async function getPipeline() {
       if (generator) return generator;
       if (loadPromise) return loadPromise;
 
-      const device = navigator.gpu ? "webgpu" : "wasm";
+      const device = await detectBestDevice();
       const fileProgress = {};
 
       setBarState(3, "Caching model into browser...", true);
@@ -298,93 +311,91 @@
               setBarState(Math.max(5, avgPct), "Caching model into browser: " + avgPct + "%", true);
             } else if (info.status === "ready") {
               setBarState(100, "Model cached in browser — ready offline", false);
-            }
-          }
-        });
+}
+}
+});
+generator = pipe;
+loadPromise = null;
+setBarState(100, "Model cached in browser — ready offline", false);
+return pipe;
+})().catch((err) => {
+generator = null;
+loadPromise = null;
+setBarState(0, "Error: " + err.message, false);
+throw err;
+});
+return loadPromise;
+}
+async function generateSvg() {
+const userPrompt = promptInput.value.trim();
+if (!userPrompt) {
+setBarState(generator ? 100 : 0, "Please enter a prompt first.", false);
+return;
+}
+generateBtn.disabled = true;
+try {
+const pipe = await getPipeline();
+const { TextStreamer } = await loadTransformersLib();
+let tokenCount = 0;
+const streamer = new TextStreamer(pipe.tokenizer, {
+skip_prompt: true,
+callback_function: () => {
+tokenCount++;
+if (tokenCount % 5 === 0) {
+setBarState(100, "Generating artwork... (" + tokenCount + " tokens)", true);
+}
+}
+});
+setBarState(100, "Generating artwork... (starting)", true);
+const messages = [
+{ role: "system", content: SYSTEM_PROMPT },
+{ role: "user", content: "Draw a 400x400 SVG of: " + userPrompt }
+];
+const output = await pipe(messages, {
+max_new_tokens: 450,
+temperature: 0.6,
+do_sample: true,
+streamer
+});
+const firstResult = Array.isArray(output) ? output[0] : output;
+const generatedMessages = firstResult?.generated_text;
+const rawText = Array.isArray(generatedMessages)
+? generatedMessages[generatedMessages.length - 1].content
+: String(generatedMessages || "");
+const safeSvg = extractAndSanitizeSvg(rawText);
+if (!safeSvg) {
+throw new Error("Incomplete SVG output. Try a simpler prompt or tap Generate again.");
+}
+currentSvg = safeSvg;
+currentWebpDataUrl = await svgToWebpBase64(currentSvg);
+previewEl.innerHTML = currentSvg;
+codeOutputEl.textContent = currentWebpDataUrl;
+downloadBtn.disabled = false;
+copyBtn.disabled = false;
+setBarState(100, "Done — ready offline", false);
+} catch (err) {
+setBarState(generator ? 100 : 0, "Error: " + err.message, false);
+} finally {
+generateBtn.disabled = false;
+}
+}
+generateBtn.addEventListener("click", generateSvg);
+downloadBtn.addEventListener("click", () => {
+if (!currentSvg) return;
+const blob = new Blob([currentSvg], { type: "image/svg+xml;charset=utf-8" });
+const url = URL.createObjectURL(blob);
+const a = document.createElement("a");
+a.href = url;
+a.download = "artwork-400x400.svg";
+a.click();
+URL.revokeObjectURL(url);
+});
+copyBtn.addEventListener("click", async () => {
+if (!currentWebpDataUrl) return;
+await navigator.clipboard.writeText(currentWebpDataUrl);
+setBarState(100, "Copied to clipboard", false);
+});
 
-        generator = pipe;
-        loadPromise = null;
-        setBarState(100, "Model cached in browser — ready offline", false);
-        return pipe;
-      })().catch((err) => {
-        generator = null;
-        loadPromise = null;
-        setBarState(0, "Error: " + err.message, false);
-        throw err;
-      });
-
-      return loadPromise;
-    }
-
-    async function generateSvg() {
-      const userPrompt = promptInput.value.trim();
-
-      if (!userPrompt) {
-        setBarState(generator ? 100 : 0, "Please enter a prompt first.", false);
-        return;
-      }
-
-      generateBtn.disabled = true;
-
-      try {
-        const pipe = await getPipeline();
-        setBarState(100, "Generating artwork...", true);
-
-        const messages = [
-          { role: "system", content: SYSTEM_PROMPT },
-          { role: "user", content: "Create a detailed 400x400 SVG illustration of: " + userPrompt }
-        ];
-
-        const output = await pipe(messages, {
-          max_new_tokens: 1400,
-          temperature: 0.65,
-          do_sample: true
-        });
-
-        const firstResult = Array.isArray(output) ? output[0] : output;
-        const generatedMessages = firstResult?.generated_text;
-        const rawText = Array.isArray(generatedMessages)
-          ? generatedMessages[generatedMessages.length - 1].content
-          : String(generatedMessages || "");
-
-        const safeSvg = extractAndSanitizeSvg(rawText);
-        if (!safeSvg) {
-          throw new Error("Could not build valid artwork from that run. Please try clicking Generate again.");
-        }
-
-        currentSvg = safeSvg;
-        currentWebpDataUrl = await svgToWebpBase64(currentSvg);
-
-        previewEl.innerHTML = currentSvg;
-        codeOutputEl.textContent = currentWebpDataUrl;
-        downloadBtn.disabled = false;
-        copyBtn.disabled = false;
-        setBarState(100, "Done — ready offline", false);
-      } catch (err) {
-        setBarState(generator ? 100 : 0, "Error: " + err.message, false);
-      } finally {
-        generateBtn.disabled = false;
-      }
-    }
-
-    generateBtn.addEventListener("click", generateSvg);
-
-    downloadBtn.addEventListener("click", () => {
-      if (!currentSvg) return;
-      const blob = new Blob([currentSvg], { type: "image/svg+xml;charset=utf-8" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = "artwork-400x400.svg";
-      a.click();
-      URL.revokeObjectURL(url);
-    });
-
-    copyBtn.addEventListener("click", async () => {
-      if (!currentWebpDataUrl) return;
-      await navigator.clipboard.writeText(currentWebpDataUrl);
-      setBarState(100, "Copied to clipboard", false);
-    });
-  </script>
+</script>
 </body>
 </html>
