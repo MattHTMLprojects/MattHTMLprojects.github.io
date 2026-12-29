@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>100×100 to 400×400 Pixel Art Generator</title>
+  <title>Pixel Art Generator</title>
   <style>
     :root {
       --bg: #0f172a;
@@ -201,7 +201,7 @@
   </div>
 
   <script type="module">
-    const MODEL_ID = "onnx-community/Qwen2.5-Coder-0.5B-Instruct";
+    const MODEL_ID = "HuggingFaceTB/SmolLM2-360M-Instruct";
     const CDN_URLS = [
       new URL("/@huggingface/transformers@3.4.0/dist/transformers.min.js", "https://unpkg.com").href,
       new URL("/@huggingface/transformers@3.4.0", "https://esm.sh").href
@@ -229,11 +229,8 @@
     let cachedLib = null;
 
     const SYSTEM_PROMPT = [
-      "You are a pixel-style SVG illustrator working on a 100x100 grid.",
-      'Output ONLY valid <svg xmlns="' + SVG_NS + '" width="100" height="100" viewBox="0 0 100 100" shape-rendering="crispEdges">...</svg> XML.',
-      "Use 8 to 16 crisp <rect>, <polygon>, and <circle> shapes with coordinates between 0 and 100.",
-      "Do NOT output markdown fences or any text outside the <svg> tag.",
-      'Example: <svg xmlns="' + SVG_NS + '" width="100" height="100" viewBox="0 0 100 100" shape-rendering="crispEdges"><rect width="100" height="100" fill="#0f172a"/><rect x="15" y="20" width="25" height="80" fill="#1e293b"/><rect x="20" y="28" width="15" height="8" fill="#f43f5e"/><polygon points="25,75 75,75 82,88 18,88" fill="#facc15"/></svg>'
+      "Output ONLY valid <svg viewBox=\"0 0 100 100\">...</svg> XML using 8 to 14 <rect>, <polygon>, and <circle> shapes (coordinates 0-100). No markdown or text.",
+      'Example: <svg viewBox="0 0 100 100"><rect width="100" height="100" fill="#0f172a"/><rect x="15" y="25" width="25" height="75" fill="#334155"/><rect x="20" y="32" width="15" height="8" fill="#f43f5e"/><polygon points="25,75 75,75 82,88 18,88" fill="#facc15"/></svg>'
     ].join(" ");
 
     function setBarState(percent, text, pulsing) {
@@ -305,15 +302,13 @@
           resolve(canvas.toDataURL("image/webp", 0.82));
         };
 
-        img.onerror = () => {
-          URL.revokeObjectURL(url);
-          reject(new Error("Failed to encode WebP output."));
-        };
-
-        img.src = url;
-      });
-    }
-
+img.onerror = () => {
+URL.revokeObjectURL(url);
+reject(new Error("Failed to encode WebP output."));
+};
+img.src = url;
+});
+}
 async function applyScale(scale) {
 currentScale = scale;
 const px = 100 * scale;
@@ -414,10 +409,10 @@ setBarState(100, "Generating 100×100 artwork... (" + tokenCount + " tokens)", t
 setBarState(100, "Generating 100×100 artwork...", true);
 const messages = [
 { role: "system", content: SYSTEM_PROMPT },
-{ role: "user", content: "Draw a 100x100 pixel art SVG of: " + userPrompt }
+{ role: "user", content: "Draw 100x100 SVG: " + userPrompt }
 ];
 const output = await pipe(messages, {
-max_new_tokens: 350,
+max_new_tokens: 280,
 temperature: 0.6,
 do_sample: true,
 streamer
@@ -460,4 +455,6 @@ await navigator.clipboard.writeText(currentWebpDataUrl);
 setBarState(100, "Copied " + (100 * currentScale) + "×" + (100 * currentScale) + " Data URL", false);
 });
 
-</script></body></html>
+</script>
+</body>
+</html>
