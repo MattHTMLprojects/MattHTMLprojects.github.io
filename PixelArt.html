@@ -313,76 +313,97 @@ self.postMessage({ type: "error", message: err.message });
 const blob = new Blob([workerCode], { type: "application/javascript" });
 return new Worker(URL.createObjectURL(blob), { type: "module" });
 }
+
 // Fast 100x100 pixel-art fallback if the CPU times out or returns partial XML
-function generateInstantPixelArt100(promptText) {
-let hash = 0;
-for (let i = 0; i < promptText.length; i++) {
-hash = ((hash << 5) - hash) + promptText.charCodeAt(i);
-hash |= 0;
-}
-const rand = () => {
-hash = (hash * 1664525 + 1013904223) | 0;
-return ((hash >>> 0) / 4294967296);
-};
-const p = promptText.toLowerCase();
-const isNight = /night|neon|times square|city|dark|cyber|moon|star/.test(p);
-const isCity = /times square|city|building|street|cab|taxi|neon/.test(p);
-const isNature = /mountain|forest|tree|sunset|beach|ocean|lake/.test(p);
-let s = '<rect width="100" height="100" fill="' + (isNight ? "#090d16" : "#38bdf8") + '" />';
-if (isNight) {
-for (let i = 0; i < 22; i++) {
-s += '';
-}
-} else {
-s += '';
-}
-if (isCity || !isNature) {
-const neonColors = ["#f43f5e", "#22d3ee", "#facc15", "#a855f7", "#4ade80"];
-for (let i = 0; i < 6; i++) {
-const bx = i * 17;
-const bh = 35 + Math.floor(rand() * 45);
-const by = 82 - bh;
-s += '';
-const nc = neonColors[Math.floor(rand() * neonColors.length)];
-s += '';
-s += '';
-}
-s += '';
-s += '';
-s += '';
-s += '';
-s += '';
-} else {
-s += '';
-s += '';
-s += '';
-}
-return '' + s + '';
-}
-function extractAndSanitizeSvg(rawText) {
-const cleaned = rawText.replace(/(?:xml|svg)?/gi, "").replace(//g, "").trim();
-const match = cleaned.match(/<svg[\s\S]*?</svg>/i);
-if (!match) return null;
-const parser = new DOMParser();
-const doc = parser.parseFromString(match[0], "image/svg+xml");
-if (doc.querySelector("parsererror")) return null;
-doc.querySelectorAll("script, foreignObject").forEach(el => el.remove());
-doc.querySelectorAll("*").forEach(el => {
-[...el.attributes].forEach(attr => {
-if (attr.name.startsWith("on") || attr.value.trim().toLowerCase().startsWith("javascript:")) {
-el.removeAttribute(attr.name);
-}
-});
-});
-const svgEl = doc.documentElement;
-if (svgEl.children.length === 0) return null;
-svgEl.setAttribute("xmlns", SVG_NS);
-svgEl.setAttribute("width", "100");
-svgEl.setAttribute("height", "100");
-svgEl.setAttribute("viewBox", "0 0 100 100");
-svgEl.setAttribute("shape-rendering", "crispEdges");
-return new XMLSerializer().serializeToString(svgEl);
-}
+    function generateInstantPixelArt100(promptText) {
+      let hash = 0;
+      for (let i = 0; i < promptText.length; i++) {
+        hash = ((hash << 5) - hash) + promptText.charCodeAt(i);
+        hash |= 0;
+      }
+      const rand = () => {
+        hash = (hash * 1664525 + 1013904223) | 0;
+        return ((hash >>> 0) / 4294967296);
+      };
+
+      const p = promptText.toLowerCase();
+      const isNight = /night|neon|times square|city|dark|cyber|moon|star/.test(p);
+      const isCity = /times square|city|building|street|cab|taxi|neon/.test(p);
+      const isNature = /mountain|forest|tree|sunset|beach|ocean|lake/.test(p);
+
+      let s = '<rect width="100" height="100" fill="' + (isNight ? "#090d16" : "#38bdf8") + '" />';
+
+      if (isNight) {
+        for (let i = 0; i < 22; i++) {
+          s += '<rect x="' + Math.floor(rand() * 98) + '" y="' + Math.floor(rand() * 45) + '" width="1" height="1" fill="#ffffff" />';
+        }
+      } else {
+        s += '<circle cx="76" cy="22" r="10" fill="#fde047" />';
+      }
+
+      if (isCity || !isNature) {
+        const neonColors = ["#f43f5e", "#22d3ee", "#facc15", "#a855f7", "#4ade80"];
+        for (let i = 0; i < 6; i++) {
+          const bx = i * 17;
+          const bh = 35 + Math.floor(rand() * 45);
+          const by = 82 - bh;
+          s += '<rect x="' + bx + '" y="' + by + '" width="15" height="' + bh + '" fill="#1e293b" />';
+          const nc = neonColors[Math.floor(rand() * neonColors.length)];
+          s += '<rect x="' + (bx + 2) + '" y="' + (by + 6) + '" width="11" height="6" fill="' + nc + '" />';
+          s += '<rect x="' + (bx + 3) + '" y="' + (by + 16) + '" width="9" height="4" fill="#e2e8f0" />';
+        }
+        s += '<rect x="0" y="82" width="100" height="18" fill="#334155" />';
+        s += '<rect x="28" y="75" width="38" height="10" fill="#facc15" />';
+        s += '<rect x="34" y="70" width="24" height="6" fill="#fef08a" />';
+        s += '<circle cx="36" cy="86" r="4" fill="#0f172a" />';
+        s += '<circle cx="58" cy="86" r="4" fill="#0f172a" />';
+      } else {
+        s += '<polygon points="0,82 28,35 55,82" fill="#334155" />';
+        s += '<polygon points="35,82 70,28 100,82" fill="#1e293b" />';
+        s += '<rect x="0" y="82" width="100" height="18" fill="#15803d" />';
+      }
+
+      return '<svg xmlns="' + SVG_NS + '" width="100" height="100" viewBox="0 0 100 100" shape-rendering="crispEdges">' + s + '</svg>';
+    }
+
+
+    function extractAndSanitizeSvg(rawText) {
+      const fence = String.fromCharCode(96).repeat(3);
+      const cleaned = rawText
+        .replace(new RegExp(fence + "(?:xml|svg)?", "gi"), "")
+        .replaceAll(fence, "")
+        .trim();
+
+      const match = cleaned.match(new RegExp("<svg[\\s\\S]*?<\\/svg>", "i"));
+      if (!match) return null;
+
+      const parser = new DOMParser();
+      const doc = parser.parseFromString(match[0], "image/svg+xml");
+      if (doc.querySelector("parsererror")) return null;
+
+      doc.querySelectorAll("script, foreignObject").forEach(el => el.remove());
+      doc.querySelectorAll("*").forEach(el => {
+        [...el.attributes].forEach(attr => {
+          if (attr.name.startsWith("on") || attr.value.trim().toLowerCase().startsWith("javascript:")) {
+            el.removeAttribute(attr.name);
+          }
+        });
+      });
+
+      const svgEl = doc.documentElement;
+      if (svgEl.children.length === 0) return null;
+
+      svgEl.setAttribute("xmlns", SVG_NS);
+      svgEl.setAttribute("width", "100");
+      svgEl.setAttribute("height", "100");
+      svgEl.setAttribute("viewBox", "0 0 100 100");
+      svgEl.setAttribute("shape-rendering", "crispEdges");
+
+      return new XMLSerializer().serializeToString(svgEl);
+    }
+
+
+
 function buildScaledSvg(svg100, scale) {
 const px = 100 * scale;
 const parser = new DOMParser();
