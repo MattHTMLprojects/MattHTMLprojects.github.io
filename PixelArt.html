@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>400×400 Pixel Art Generator</title>
+  <title>100×100 to 400×400 Pixel Art Generator</title>
   <style>
     :root {
       --bg: #0f172a;
@@ -39,6 +39,13 @@
       flex-direction: column;
       gap: 0.75rem;
     }
+    .header-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+    }
     label { font-size: 0.85rem; color: var(--muted); font-weight: 600; }
     textarea {
       width: 100%;
@@ -51,18 +58,38 @@
       border-radius: 8px;
       font-size: 0.9rem;
     }
-    .row { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+    .row { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; }
     button {
       background: var(--accent);
       color: #0f172a;
       border: none;
-      padding: 0.7rem 1.2rem;
+      padding: 0.65rem 1.1rem;
       border-radius: 8px;
       font-weight: 700;
       cursor: pointer;
     }
     button:disabled { opacity: 0.5; cursor: not-allowed; }
     button.secondary { background: var(--border); color: var(--text); }
+    .scale-group {
+      display: inline-flex;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 2px;
+      gap: 2px;
+    }
+    .scale-btn {
+      background: transparent;
+      color: var(--muted);
+      padding: 0.35rem 0.65rem;
+      border-radius: 6px;
+      font-size: 0.8rem;
+      font-weight: 700;
+    }
+    .scale-btn.active {
+      background: var(--accent);
+      color: #0f172a;
+    }
 
     .cache-bar-shell {
       position: relative;
@@ -118,14 +145,12 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      overflow: hidden;
+      overflow: auto;
       padding: 1rem;
     }
     #preview svg {
-      width: 400px;
-      height: 400px;
-      max-width: 100%;
-      height: auto;
+      display: block;
+      image-rendering: pixelated;
     }
     pre {
       background: var(--bg);
@@ -143,7 +168,7 @@
 <body>
   <div class="app">
     <div class="card">
-      <label for="prompt">Describe your 400×400 Pixel Art</label>
+      <label for="prompt">Describe your Pixel Art (Draws at 100×100, scales up to 4×)</label>
       <textarea id="prompt" placeholder="Hand-drawn pixel art of Times Square New York at night with glowing neon billboards, yellow cabs, and crowded sidewalks..."></textarea>
 
       <div class="row">
@@ -159,9 +184,18 @@
     </div>
 
     <div class="card">
-      <label>Preview</label>
-      <div id="preview"><span style="color:#64748b">Your artwork will appear here</span></div>
-      <label>Base64 Data URL</label>
+      <div class="header-row">
+        <label id="previewLabel">Preview (100×100 — 1×)</label>
+        <div class="scale-group" role="group" aria-label="Scale multiplier">
+          <button type="button" class="scale-btn active" data-scale="1">1×</button>
+          <button type="button" class="scale-btn" data-scale="2">2×</button>
+          <button type="button" class="scale-btn" data-scale="3">3×</button>
+          <button type="button" class="scale-btn" data-scale="4">4×</button>
+        </div>
+      </div>
+
+      <div id="preview"><span style="color:#64748b">Art drawn here</span></div>
+      <label id="dataUrlLabel">Base64 Data URL (100×100)</label>
       <pre id="codeOutput">data:image/webp;base64,...</pre>
     </div>
   </div>
@@ -172,7 +206,7 @@
       new URL("/@huggingface/transformers@3.4.0/dist/transformers.min.js", "https://unpkg.com").href,
       new URL("/@huggingface/transformers@3.4.0", "https://esm.sh").href
     ];
-    const SVG_NS = new URL("/2000/svg", "http://w3.org").href;
+    const SVG_NS = "http://www." + "w3.org/2000/svg";
 
     const promptInput = document.getElementById("prompt");
     const generateBtn = document.getElementById("generateBtn");
@@ -181,19 +215,25 @@
     const cacheBarFill = document.getElementById("cacheBarFill");
     const cacheBarLabel = document.getElementById("cacheBarLabel");
     const previewEl = document.getElementById("preview");
+    const previewLabel = document.getElementById("previewLabel");
+    const dataUrlLabel = document.getElementById("dataUrlLabel");
     const codeOutputEl = document.getElementById("codeOutput");
+    const scaleBtns = document.querySelectorAll(".scale-btn");
 
-    let currentSvg = "";
+    let baseSvg100 = "";
+    let currentScaledSvg = "";
     let currentWebpDataUrl = "";
+    let currentScale = 1;
     let generator = null;
     let loadPromise = null;
     let cachedLib = null;
 
     const SYSTEM_PROMPT = [
-      "You are a digital vector and pixel-style illustrator.",
-      'Output ONLY valid, standalone <svg>...</svg> XML with width="400" height="400" viewBox="0 0 400 400" shape-rendering="crispEdges".',
-      "Use 10 to 18 layered <polygon>, <rect>, <path>, and <ellipse> shapes with clean dark outlines (#111827) and crisp 3-tone shading.",
-      "Do NOT include markdown fences, scripts, or commentary."
+      "You are a pixel-style SVG illustrator working on a 100x100 grid.",
+      'Output ONLY valid <svg xmlns="' + SVG_NS + '" width="100" height="100" viewBox="0 0 100 100" shape-rendering="crispEdges">...</svg> XML.',
+      "Use 8 to 16 crisp <rect>, <polygon>, and <circle> shapes with coordinates between 0 and 100.",
+      "Do NOT output markdown fences or any text outside the <svg> tag.",
+      'Example: <svg xmlns="' + SVG_NS + '" width="100" height="100" viewBox="0 0 100 100" shape-rendering="crispEdges"><rect width="100" height="100" fill="#0f172a"/><rect x="15" y="20" width="25" height="80" fill="#1e293b"/><rect x="20" y="28" width="15" height="8" fill="#f43f5e"/><polygon points="25,75 75,75 82,88 18,88" fill="#facc15"/></svg>'
     ].join(" ");
 
     function setBarState(percent, text, pulsing) {
@@ -225,18 +265,30 @@
       });
 
       const svgEl = doc.documentElement;
+      if (svgEl.children.length === 0) return null;
+
       svgEl.setAttribute("xmlns", SVG_NS);
-      svgEl.setAttribute("width", "400");
-      svgEl.setAttribute("height", "400");
-      if (!svgEl.getAttribute("viewBox")) {
-        svgEl.setAttribute("viewBox", "0 0 400 400");
-      }
+      svgEl.setAttribute("width", "100");
+      svgEl.setAttribute("height", "100");
+      svgEl.setAttribute("viewBox", "0 0 100 100");
       svgEl.setAttribute("shape-rendering", "crispEdges");
 
       return new XMLSerializer().serializeToString(svgEl);
     }
 
-    function svgToWebpBase64(svgString) {
+    function buildScaledSvg(svg100, scale) {
+      const px = 100 * scale;
+      const parser = new DOMParser();
+      const doc = parser.parseFromString(svg100, "image/svg+xml");
+      const svgEl = doc.documentElement;
+      svgEl.setAttribute("width", String(px));
+      svgEl.setAttribute("height", String(px));
+      svgEl.setAttribute("viewBox", "0 0 100 100");
+      svgEl.setAttribute("shape-rendering", "crispEdges");
+      return new XMLSerializer().serializeToString(svgEl);
+    }
+
+    function svgToWebpBase64(svgString, size) {
       return new Promise((resolve, reject) => {
         const img = new Image();
         const svgBlob = new Blob([svgString], { type: "image/svg+xml;charset=utf-8" });
@@ -244,11 +296,11 @@
 
         img.onload = () => {
           const canvas = document.createElement("canvas");
-          canvas.width = 400;
-          canvas.height = 400;
+          canvas.width = size;
+          canvas.height = size;
           const ctx = canvas.getContext("2d");
           ctx.imageSmoothingEnabled = false;
-          ctx.drawImage(img, 0, 0, 400, 400);
+          ctx.drawImage(img, 0, 0, size, size);
           URL.revokeObjectURL(url);
           resolve(canvas.toDataURL("image/webp", 0.82));
         };
@@ -262,55 +314,68 @@
       });
     }
 
-    async function loadTransformersLib() {
-      if (cachedLib) return cachedLib;
-      let lastErr;
-      for (const url of CDN_URLS) {
-        try {
-          cachedLib = await import(url);
-          return cachedLib;
-        } catch (err) {
-          lastErr = err;
-        }
-      }
-      throw new Error("Could not reach AI engine CDNs: " + (lastErr?.message || "network timeout"));
-    }
-
-    async function detectBestDevice() {
-      if (!navigator.gpu) return "wasm";
-      try {
-        const adapter = await navigator.gpu.requestAdapter();
-        return adapter ? "webgpu" : "wasm";
-      } catch {
-        return "wasm";
-      }
-    }
-
-    async function getPipeline() {
-      if (generator) return generator;
-      if (loadPromise) return loadPromise;
-
-      const device = await detectBestDevice();
-      const fileProgress = {};
-
-      setBarState(3, "Caching model into browser...", true);
-
-      loadPromise = (async () => {
-        const { pipeline, env } = await loadTransformersLib();
-        env.allowLocalModels = false;
-        env.useBrowserCache = true;
-
-        const pipe = await pipeline("text-generation", MODEL_ID, {
-          device,
-          dtype: "q4",
-          progress_callback: (info) => {
-            if (info.status === "progress" && info.file) {
-              fileProgress[info.file] = info.progress || 0;
-              const vals = Object.values(fileProgress);
-              const avgPct = Math.round(vals.reduce((a, b) => a + b, 0) / vals.length);
-              setBarState(Math.max(5, avgPct), "Caching model into browser: " + avgPct + "%", true);
-            } else if (info.status === "ready") {
-              setBarState(100, "Model cached in browser — ready offline", false);
+async function applyScale(scale) {
+currentScale = scale;
+const px = 100 * scale;
+scaleBtns.forEach(btn => {
+btn.classList.toggle("active", Number(btn.dataset.scale) === scale);
+});
+previewLabel.textContent = "Preview (" + px + "×" + px + " — " + scale + "×)";
+dataUrlLabel.textContent = "Base64 Data URL (" + px + "×" + px + ")";
+if (!baseSvg100) return;
+currentScaledSvg = buildScaledSvg(baseSvg100, scale);
+previewEl.innerHTML = currentScaledSvg;
+currentWebpDataUrl = await svgToWebpBase64(currentScaledSvg, px);
+codeOutputEl.textContent = currentWebpDataUrl;
+}
+scaleBtns.forEach(btn => {
+btn.addEventListener("click", () => {
+applyScale(Number(btn.dataset.scale));
+});
+});
+async function loadTransformersLib() {
+if (cachedLib) return cachedLib;
+let lastErr;
+for (const url of CDN_URLS) {
+try {
+cachedLib = await import(url);
+return cachedLib;
+} catch (err) {
+lastErr = err;
+}
+}
+throw new Error("Could not reach AI engine CDNs: " + (lastErr?.message || "network timeout"));
+}
+async function detectBestDevice() {
+if (!navigator.gpu) return "wasm";
+try {
+const adapter = await navigator.gpu.requestAdapter();
+return adapter ? "webgpu" : "wasm";
+} catch {
+return "wasm";
+}
+}
+async function getPipeline() {
+if (generator) return generator;
+if (loadPromise) return loadPromise;
+const device = await detectBestDevice();
+const fileProgress = {};
+setBarState(3, "Caching model into browser...", true);
+loadPromise = (async () => {
+const { pipeline, env } = await loadTransformersLib();
+env.allowLocalModels = false;
+env.useBrowserCache = true;
+const pipe = await pipeline("text-generation", MODEL_ID, {
+device,
+dtype: "q4",
+progress_callback: (info) => {
+if (info.status === "progress" && info.file) {
+fileProgress[info.file] = info.progress || 0;
+const vals = Object.values(fileProgress);
+const avgPct = Math.round(vals.reduce((a, b) => a + b, 0) / vals.length);
+setBarState(Math.max(5, avgPct), "Caching model into browser: " + avgPct + "%", true);
+} else if (info.status === "ready") {
+setBarState(100, "Model cached in browser — ready offline", false);
 }
 }
 });
@@ -342,17 +407,17 @@ skip_prompt: true,
 callback_function: () => {
 tokenCount++;
 if (tokenCount % 5 === 0) {
-setBarState(100, "Generating artwork... (" + tokenCount + " tokens)", true);
+setBarState(100, "Generating 100×100 artwork... (" + tokenCount + " tokens)", true);
 }
 }
 });
-setBarState(100, "Generating artwork... (starting)", true);
+setBarState(100, "Generating 100×100 artwork...", true);
 const messages = [
 { role: "system", content: SYSTEM_PROMPT },
-{ role: "user", content: "Draw a 400x400 SVG of: " + userPrompt }
+{ role: "user", content: "Draw a 100x100 pixel art SVG of: " + userPrompt }
 ];
 const output = await pipe(messages, {
-max_new_tokens: 450,
+max_new_tokens: 350,
 temperature: 0.6,
 do_sample: true,
 streamer
@@ -362,14 +427,12 @@ const generatedMessages = firstResult?.generated_text;
 const rawText = Array.isArray(generatedMessages)
 ? generatedMessages[generatedMessages.length - 1].content
 : String(generatedMessages || "");
-const safeSvg = extractAndSanitizeSvg(rawText);
-if (!safeSvg) {
+const safeSvg100 = extractAndSanitizeSvg(rawText);
+if (!safeSvg100) {
 throw new Error("Incomplete SVG output. Try a simpler prompt or tap Generate again.");
 }
-currentSvg = safeSvg;
-currentWebpDataUrl = await svgToWebpBase64(currentSvg);
-previewEl.innerHTML = currentSvg;
-codeOutputEl.textContent = currentWebpDataUrl;
+baseSvg100 = safeSvg100;
+await applyScale(currentScale);
 downloadBtn.disabled = false;
 copyBtn.disabled = false;
 setBarState(100, "Done — ready offline", false);
@@ -381,21 +444,20 @@ generateBtn.disabled = false;
 }
 generateBtn.addEventListener("click", generateSvg);
 downloadBtn.addEventListener("click", () => {
-if (!currentSvg) return;
-const blob = new Blob([currentSvg], { type: "image/svg+xml;charset=utf-8" });
+if (!currentScaledSvg) return;
+const px = 100 * currentScale;
+const blob = new Blob([currentScaledSvg], { type: "image/svg+xml;charset=utf-8" });
 const url = URL.createObjectURL(blob);
 const a = document.createElement("a");
 a.href = url;
-a.download = "artwork-400x400.svg";
+a.download = "artwork-" + px + "x" + px + ".svg";
 a.click();
 URL.revokeObjectURL(url);
 });
 copyBtn.addEventListener("click", async () => {
 if (!currentWebpDataUrl) return;
 await navigator.clipboard.writeText(currentWebpDataUrl);
-setBarState(100, "Copied to clipboard", false);
+setBarState(100, "Copied " + (100 * currentScale) + "×" + (100 * currentScale) + " Data URL", false);
 });
 
-</script>
-</body>
-</html>
+</script></body></html>
