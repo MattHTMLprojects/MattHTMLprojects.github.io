@@ -167,12 +167,14 @@
   </div>
 
   <script type="module">
-        import { pipeline, env } from "https://esm.sh";
-
-    env.allowLocalModels = false;
-    env.useBrowserCache = true;
-
     const MODEL_ID = "onnx-community/Qwen2.5-Coder-1.5B-Instruct";
+    const PKG = "@" + "huggingface/transformers@3.4.0";
+    const CDN_URLS = [
+      "https://esm.sh" + PKG,
+      "https://unpkg.com" + PKG + "/dist/transformers.min.js",
+      "https://jsdelivr.net" + PKG + "/dist/transformers.min.js"
+    ];
+    const SVG_NS = "http://w3.org" + "2000/svg";
 
     const promptInput = document.getElementById("prompt");
     const generateBtn = document.getElementById("generateBtn");
@@ -224,7 +226,7 @@
       });
 
       const svgEl = doc.documentElement;
-      svgEl.setAttribute("xmlns", "http://w3.org");
+      svgEl.setAttribute("xmlns", SVG_NS);
       svgEl.setAttribute("width", "400");
       svgEl.setAttribute("height", "400");
       if (!svgEl.getAttribute("viewBox")) {
@@ -249,7 +251,7 @@
           ctx.imageSmoothingEnabled = false;
           ctx.drawImage(img, 0, 0, 400, 400);
           URL.revokeObjectURL(url);
-          resolve(canvas.toDataURL("image/webp", 0.75));
+          resolve(canvas.toDataURL("image/webp", 0.82));
         };
 
         img.onerror = () => {
@@ -261,6 +263,18 @@
       });
     }
 
+    async function loadTransformersLib() {
+      let lastErr;
+      for (const url of CDN_URLS) {
+        try {
+          return await import(url);
+        } catch (err) {
+          lastErr = err;
+        }
+      }
+      throw new Error("Could not reach AI engine CDNs: " + (lastErr?.message || "network timeout"));
+    }
+
     async function getPipeline() {
       if (generator) return generator;
       if (loadPromise) return loadPromise;
@@ -268,35 +282,41 @@
       const device = navigator.gpu ? "webgpu" : "wasm";
       const fileBytes = {};
 
-      setBarState(2, "Caching model into browser...", true);
+      setBarState(3, "Caching model into browser...", true);
 
-      loadPromise = pipeline("text-generation", MODEL_ID, {
-        device,
-        dtype: "q4",
-        progress_callback: (info) => {
-          if (info.status === "progress" && info.file) {
-            fileBytes[info.file] = {
-              loaded: info.loaded || 0,
-              total: info.total || 0
-            };
-            let sumLoaded = 0;
-            let sumTotal = 0;
-            for (const f of Object.values(fileBytes)) {
-              sumLoaded += f.loaded;
-              sumTotal += f.total;
+      loadPromise = (async () => {
+        const { pipeline, env } = await loadTransformersLib();
+        env.allowLocalModels = false;
+        env.useBrowserCache = true;
+
+        const pipe = await pipeline("text-generation", MODEL_ID, {
+          device,
+          dtype: "q4",
+          progress_callback: (info) => {
+            if (info.status === "progress" && info.file) {
+              fileBytes[info.file] = {
+                loaded: info.loaded || 0,
+                total: info.total || 0
+              };
+              let sumLoaded = 0;
+              let sumTotal = 0;
+              for (const f of Object.values(fileBytes)) {
+                sumLoaded += f.loaded;
+                sumTotal += f.total;
+              }
+              const pct = sumTotal > 0 ? Math.round((sumLoaded / sumTotal) * 100) : Math.round(info.progress || 0);
+              setBarState(Math.max(5, pct), "Caching model into browser: " + pct + "%", true);
+            } else if (info.status === "ready") {
+              setBarState(100, "Model cached in browser — ready offline", false);
             }
-            const pct = sumTotal > 0 ? Math.round((sumLoaded / sumTotal) * 100) : Math.round(info.progress || 0);
-            setBarState(pct, "Caching model into browser: " + pct + "%", true);
-          } else if (info.status === "ready") {
-            setBarState(100, "Model cached in browser — ready offline", false);
           }
-        }
-      }).then((pipe) => {
+        });
+
         generator = pipe;
         loadPromise = null;
         setBarState(100, "Model cached in browser — ready offline", false);
         return pipe;
-      }).catch((err) => {
+      })().catch((err) => {
         generator = null;
         loadPromise = null;
         setBarState(0, "Error: " + err.message, false);
@@ -318,11 +338,12 @@
 
       try {
         const pipe = await getPipeline();
-setBarState(100, "Generating artwork...", true);
-const messages = [
-{ role: "system", content: SYSTEM_PROMPT },
-{ role: "user", content: "Create a detailed 400x400 SVG illustration of: " + userPrompt }
-];
+        setBarState(100, "Generating artwork...", true);
+
+        const messages = [
+          { role: "system", content: SYSTEM_PROMPT },
+          { role: "user", content: "Create a detailed 400x400 SVG illustration of: " + userPrompt }
+        ];
 
         const output = await pipe(messages, {
           max_new_tokens: 1400,
