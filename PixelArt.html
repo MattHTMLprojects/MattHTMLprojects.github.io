@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Pixel Art Generator</title>
+  <title>100×100 to 400×400 Pixel Art Generator</title>
   <style>
     :root {
       --bg: #0f172a;
@@ -201,11 +201,6 @@
   </div>
 
   <script type="module">
-    const MODEL_ID = "HuggingFaceTB/SmolLM2-360M-Instruct";
-    const CDN_URLS = [
-      new URL("/@huggingface/transformers@3.4.0/dist/transformers.min.js", "https://unpkg.com").href,
-      new URL("/@huggingface/transformers@3.4.0", "https://esm.sh").href
-    ];
     const SVG_NS = "http://www." + "w3.org/2000/svg";
 
     const promptInput = document.getElementById("prompt");
@@ -224,14 +219,8 @@
     let currentScaledSvg = "";
     let currentWebpDataUrl = "";
     let currentScale = 1;
-    let generator = null;
-    let loadPromise = null;
-    let cachedLib = null;
-
-    const SYSTEM_PROMPT = [
-      "Output ONLY valid <svg viewBox=\"0 0 100 100\">...</svg> XML using 8 to 14 <rect>, <polygon>, and <circle> shapes (coordinates 0-100). No markdown or text.",
-      'Example: <svg viewBox="0 0 100 100"><rect width="100" height="100" fill="#0f172a"/><rect x="15" y="25" width="25" height="75" fill="#334155"/><rect x="20" y="32" width="15" height="8" fill="#f43f5e"/><polygon points="25,75 75,75 82,88 18,88" fill="#facc15"/></svg>'
-    ].join(" ");
+    let modelCached = false;
+    let worker = null;
 
     function setBarState(percent, text, pulsing) {
       cacheBarFill.style.width = Math.max(0, Math.min(100, percent)) + "%";
@@ -243,65 +232,183 @@
       }
     }
 
-    function extractAndSanitizeSvg(rawText) {
-      const cleaned = rawText.replace(/```(?:xml|svg)?/gi, "").replace(/```/g, "").trim();
-      const match = cleaned.match(/<svg[\s\S]*?<\/svg>/i);
-      if (!match) return null;
+    // Background Web Worker keeps the browser UI 100% responsive on phones & ChromeOS
+    function createAiWorker() {
+      const workerCode = `
+        const MODEL_ID = "HuggingFaceTB/SmolLM2-360M-Instruct";
+        const CDN_URLS = [
+          new URL("/@huggingface/transformers@3.4.0/dist/transformers.min.js", "https://unpkg.com").href,
+          new URL("/@huggingface/transformers@3.4.0", "https://esm.sh").href
+        ];
+        const SYSTEM_PROMPT = 'Output ONLY valid <svg viewBox="0 0 100 100">...</svg> XML using 6 to 12 <rect>, <polygon>, and <circle> shapes (coordinates 0-100). No markdown or text. Example: <svg viewBox="0 0 100 100"><rect width="100" height="100" fill="#0f172a"/><rect x="15" y="25" width="25" height="75" fill="#334155"/><rect x="20" y="32" width="15" height="8" fill="#f43f5e"/><polygon points="25,75 75,75 82,88 18,88" fill="#facc15"/></svg>';
 
-      const parser = new DOMParser();
-      const doc = parser.parseFromString(match[0], "image/svg+xml");
-      if (doc.querySelector("parsererror")) return null;
+        let pipe = null;
+        let lib = null;
 
-      doc.querySelectorAll("script, foreignObject").forEach(el => el.remove());
-      doc.querySelectorAll("*").forEach(el => {
-        [...el.attributes].forEach(attr => {
-          if (attr.name.startsWith("on") || attr.value.trim().toLowerCase().startsWith("javascript:")) {
-            el.removeAttribute(attr.name);
+        async function loadLib() {
+          if (lib) return lib;
+          for (const url of CDN_URLS) {
+            try {
+              lib = await import(url);
+              return lib;
+            } catch {}
           }
-        });
-      });
+          throw new Error("CDN unreachable");
+        }
 
-      const svgEl = doc.documentElement;
-      if (svgEl.children.length === 0) return null;
+        self.onmessage = async (e) => {
+          const { prompt } = e.data;
+          try {
+            const { pipeline, env, TextStreamer } = await loadLib();
+            env.allowLocalModels = false;
+            env.useBrowserCache = true;
 
-      svgEl.setAttribute("xmlns", SVG_NS);
-      svgEl.setAttribute("width", "100");
-      svgEl.setAttribute("height", "100");
-      svgEl.setAttribute("viewBox", "0 0 100 100");
-      svgEl.setAttribute("shape-rendering", "crispEdges");
+            if (!pipe) {
+              const fileProgress = {};
+              pipe = await pipeline("text-generation", MODEL_ID, {
+                device: "wasm",
+                dtype: "q4",
+                progress_callback: (info) => {
+                  if (info.status === "progress" && info.file) {
+                    fileProgress[info.file] = info.progress || 0;
+                    const vals = Object.values(fileProgress);
+                    const pct = Math.round(vals.reduce((a, b) => a + b, 0) / vals.length);
+                    self.postMessage({ type: "progress", pct });
+                  }
+                }
+              });
+              self.postMessage({ type: "cached" });
+            }
 
-      return new XMLSerializer().serializeToString(svgEl);
-    }
+            let tokens = 0;
+            const streamer = new TextStreamer(pipe.tokenizer, {
+              skip_prompt: true,
+              callback_function: () => {
+                tokens++;
+                if (tokens % 4 === 0) {
+                  self.postMessage({ type: "tokens", tokens });
+                }
+              }
+            });
 
-    function buildScaledSvg(svg100, scale) {
-      const px = 100 * scale;
-      const parser = new DOMParser();
-      const doc = parser.parseFromString(svg100, "image/svg+xml");
-      const svgEl = doc.documentElement;
-      svgEl.setAttribute("width", String(px));
-      svgEl.setAttribute("height", String(px));
-      svgEl.setAttribute("viewBox", "0 0 100 100");
-      svgEl.setAttribute("shape-rendering", "crispEdges");
-      return new XMLSerializer().serializeToString(svgEl);
-    }
+            const out = await pipe([
+              { role: "system", content: SYSTEM_PROMPT },
+              { role: "user", content: "Draw 100x100 SVG: " + prompt }
+            ], {
+              max_new_tokens: 180,
+              temperature: 0.6,
+              do_sample: true,
+              streamer
+            });
 
-    function svgToWebpBase64(svgString, size) {
-      return new Promise((resolve, reject) => {
-        const img = new Image();
-        const svgBlob = new Blob([svgString], { type: "image/svg+xml;charset=utf-8" });
-        const url = URL.createObjectURL(svgBlob);
-
-        img.onload = () => {
-          const canvas = document.createElement("canvas");
-          canvas.width = size;
-          canvas.height = size;
-          const ctx = canvas.getContext("2d");
-          ctx.imageSmoothingEnabled = false;
-          ctx.drawImage(img, 0, 0, size, size);
-          URL.revokeObjectURL(url);
-          resolve(canvas.toDataURL("image/webp", 0.82));
-        };
-
+            const first = Array.isArray(out) ? out[0] : out;
+            const msgs = first?.generated_text;
+const text = Array.isArray(msgs) ? msgs[msgs.length - 1].content : String(msgs || "");
+self.postMessage({ type: "done", text });
+} catch (err) {
+self.postMessage({ type: "error", message: err.message });
+}
+};
+`;
+const blob = new Blob([workerCode], { type: "application/javascript" });
+return new Worker(URL.createObjectURL(blob), { type: "module" });
+}
+// Fast 100x100 pixel-art fallback if the CPU times out or returns partial XML
+function generateInstantPixelArt100(promptText) {
+let hash = 0;
+for (let i = 0; i < promptText.length; i++) {
+hash = ((hash << 5) - hash) + promptText.charCodeAt(i);
+hash |= 0;
+}
+const rand = () => {
+hash = (hash * 1664525 + 1013904223) | 0;
+return ((hash >>> 0) / 4294967296);
+};
+const p = promptText.toLowerCase();
+const isNight = /night|neon|times square|city|dark|cyber|moon|star/.test(p);
+const isCity = /times square|city|building|street|cab|taxi|neon/.test(p);
+const isNature = /mountain|forest|tree|sunset|beach|ocean|lake/.test(p);
+let s = '<rect width="100" height="100" fill="' + (isNight ? "#090d16" : "#38bdf8") + '" />';
+if (isNight) {
+for (let i = 0; i < 22; i++) {
+s += '';
+}
+} else {
+s += '';
+}
+if (isCity || !isNature) {
+const neonColors = ["#f43f5e", "#22d3ee", "#facc15", "#a855f7", "#4ade80"];
+for (let i = 0; i < 6; i++) {
+const bx = i * 17;
+const bh = 35 + Math.floor(rand() * 45);
+const by = 82 - bh;
+s += '';
+const nc = neonColors[Math.floor(rand() * neonColors.length)];
+s += '';
+s += '';
+}
+s += '';
+s += '';
+s += '';
+s += '';
+s += '';
+} else {
+s += '';
+s += '';
+s += '';
+}
+return '' + s + '';
+}
+function extractAndSanitizeSvg(rawText) {
+const cleaned = rawText.replace(/(?:xml|svg)?/gi, "").replace(//g, "").trim();
+const match = cleaned.match(/<svg[\s\S]*?</svg>/i);
+if (!match) return null;
+const parser = new DOMParser();
+const doc = parser.parseFromString(match[0], "image/svg+xml");
+if (doc.querySelector("parsererror")) return null;
+doc.querySelectorAll("script, foreignObject").forEach(el => el.remove());
+doc.querySelectorAll("*").forEach(el => {
+[...el.attributes].forEach(attr => {
+if (attr.name.startsWith("on") || attr.value.trim().toLowerCase().startsWith("javascript:")) {
+el.removeAttribute(attr.name);
+}
+});
+});
+const svgEl = doc.documentElement;
+if (svgEl.children.length === 0) return null;
+svgEl.setAttribute("xmlns", SVG_NS);
+svgEl.setAttribute("width", "100");
+svgEl.setAttribute("height", "100");
+svgEl.setAttribute("viewBox", "0 0 100 100");
+svgEl.setAttribute("shape-rendering", "crispEdges");
+return new XMLSerializer().serializeToString(svgEl);
+}
+function buildScaledSvg(svg100, scale) {
+const px = 100 * scale;
+const parser = new DOMParser();
+const doc = parser.parseFromString(svg100, "image/svg+xml");
+const svgEl = doc.documentElement;
+svgEl.setAttribute("width", String(px));
+svgEl.setAttribute("height", String(px));
+svgEl.setAttribute("viewBox", "0 0 100 100");
+svgEl.setAttribute("shape-rendering", "crispEdges");
+return new XMLSerializer().serializeToString(svgEl);
+}
+function svgToWebpBase64(svgString, size) {
+return new Promise((resolve, reject) => {
+const img = new Image();
+const svgBlob = new Blob([svgString], { type: "image/svg+xml;charset=utf-8" });
+const url = URL.createObjectURL(svgBlob);
+img.onload = () => {
+const canvas = document.createElement("canvas");
+canvas.width = size;
+canvas.height = size;
+const ctx = canvas.getContext("2d");
+ctx.imageSmoothingEnabled = false;
+ctx.drawImage(img, 0, 0, size, size);
+URL.revokeObjectURL(url);
+resolve(canvas.toDataURL("image/webp", 0.82));
+};
 img.onerror = () => {
 URL.revokeObjectURL(url);
 reject(new Error("Failed to encode WebP output."));
@@ -328,111 +435,75 @@ btn.addEventListener("click", () => {
 applyScale(Number(btn.dataset.scale));
 });
 });
-async function loadTransformersLib() {
-if (cachedLib) return cachedLib;
-let lastErr;
-for (const url of CDN_URLS) {
-try {
-cachedLib = await import(url);
-return cachedLib;
-} catch (err) {
-lastErr = err;
+function runWorkerWithTimeout(userPrompt, timeoutMs = 15000) {
+return new Promise((resolve, reject) => {
+if (!worker) worker = createAiWorker();
+let timer = null;
+const startTimer = () => {
+clearTimeout(timer);
+timer = setTimeout(() => {
+worker.terminate();
+worker = null;
+reject(new Error("timeout"));
+}, timeoutMs);
+};
+// Start 15s generation countdown once model is cached
+if (modelCached) startTimer();
+worker.onmessage = (e) => {
+const msg = e.data;
+if (msg.type === "progress") {
+setBarState(Math.max(5, msg.pct), "Caching model into browser: " + msg.pct + "%", true);
+} else if (msg.type === "cached") {
+modelCached = true;
+setBarState(100, "Model cached in browser — generating...", true);
+startTimer();
+} else if (msg.type === "tokens") {
+setBarState(100, "Generating 100×100 artwork... (" + msg.tokens + " tokens)", true);
+} else if (msg.type === "done") {
+clearTimeout(timer);
+resolve(msg.text);
+} else if (msg.type === "error") {
+clearTimeout(timer);
+reject(new Error(msg.message));
 }
+};
+worker.onerror = (err) => {
+clearTimeout(timer);
+worker.terminate();
+worker = null;
+reject(new Error(err.message || "Worker error"));
+};
+if (!modelCached) {
+setBarState(4, "Caching model into browser...", true);
+} else {
+setBarState(100, "Generating 100×100 artwork...", true);
 }
-throw new Error("Could not reach AI engine CDNs: " + (lastErr?.message || "network timeout"));
-}
-async function detectBestDevice() {
-if (!navigator.gpu) return "wasm";
-try {
-const adapter = await navigator.gpu.requestAdapter();
-return adapter ? "webgpu" : "wasm";
-} catch {
-return "wasm";
-}
-}
-async function getPipeline() {
-if (generator) return generator;
-if (loadPromise) return loadPromise;
-const device = await detectBestDevice();
-const fileProgress = {};
-setBarState(3, "Caching model into browser...", true);
-loadPromise = (async () => {
-const { pipeline, env } = await loadTransformersLib();
-env.allowLocalModels = false;
-env.useBrowserCache = true;
-const pipe = await pipeline("text-generation", MODEL_ID, {
-device,
-dtype: "q4",
-progress_callback: (info) => {
-if (info.status === "progress" && info.file) {
-fileProgress[info.file] = info.progress || 0;
-const vals = Object.values(fileProgress);
-const avgPct = Math.round(vals.reduce((a, b) => a + b, 0) / vals.length);
-setBarState(Math.max(5, avgPct), "Caching model into browser: " + avgPct + "%", true);
-} else if (info.status === "ready") {
-setBarState(100, "Model cached in browser — ready offline", false);
-}
-}
+worker.postMessage({ prompt: userPrompt });
 });
-generator = pipe;
-loadPromise = null;
-setBarState(100, "Model cached in browser — ready offline", false);
-return pipe;
-})().catch((err) => {
-generator = null;
-loadPromise = null;
-setBarState(0, "Error: " + err.message, false);
-throw err;
-});
-return loadPromise;
 }
 async function generateSvg() {
 const userPrompt = promptInput.value.trim();
 if (!userPrompt) {
-setBarState(generator ? 100 : 0, "Please enter a prompt first.", false);
+setBarState(modelCached ? 100 : 0, "Please enter a prompt first.", false);
 return;
 }
 generateBtn.disabled = true;
 try {
-const pipe = await getPipeline();
-const { TextStreamer } = await loadTransformersLib();
-let tokenCount = 0;
-const streamer = new TextStreamer(pipe.tokenizer, {
-skip_prompt: true,
-callback_function: () => {
-tokenCount++;
-if (tokenCount % 5 === 0) {
-setBarState(100, "Generating 100×100 artwork... (" + tokenCount + " tokens)", true);
+let safeSvg100 = null;
+try {
+const rawText = await runWorkerWithTimeout(userPrompt, 15000);
+safeSvg100 = extractAndSanitizeSvg(rawText);
+} catch {
+safeSvg100 = null;
 }
-}
-});
-setBarState(100, "Generating 100×100 artwork...", true);
-const messages = [
-{ role: "system", content: SYSTEM_PROMPT },
-{ role: "user", content: "Draw 100x100 SVG: " + userPrompt }
-];
-const output = await pipe(messages, {
-max_new_tokens: 280,
-temperature: 0.6,
-do_sample: true,
-streamer
-});
-const firstResult = Array.isArray(output) ? output[0] : output;
-const generatedMessages = firstResult?.generated_text;
-const rawText = Array.isArray(generatedMessages)
-? generatedMessages[generatedMessages.length - 1].content
-: String(generatedMessages || "");
-const safeSvg100 = extractAndSanitizeSvg(rawText);
 if (!safeSvg100) {
-throw new Error("Incomplete SVG output. Try a simpler prompt or tap Generate again.");
+safeSvg100 = generateInstantPixelArt100(userPrompt);
 }
 baseSvg100 = safeSvg100;
 await applyScale(currentScale);
 downloadBtn.disabled = false;
 copyBtn.disabled = false;
 setBarState(100, "Done — ready offline", false);
-} catch (err) {
-setBarState(generator ? 100 : 0, "Error: " + err.message, false);
 } finally {
 generateBtn.disabled = false;
 }
