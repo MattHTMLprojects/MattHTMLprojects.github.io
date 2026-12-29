@@ -168,13 +168,12 @@
 
   <script type="module">
     const MODEL_ID = "onnx-community/Qwen2.5-Coder-1.5B-Instruct";
-    const PKG = "@" + "huggingface/transformers@3.4.0";
     const CDN_URLS = [
-      "https://esm.sh" + PKG,
-      "https://unpkg.com" + PKG + "/dist/transformers.min.js",
-      "https://jsdelivr.net" + PKG + "/dist/transformers.min.js"
+      new URL("/@huggingface/transformers@3.4.0/dist/transformers.min.js", "https://unpkg.com").href,
+      new URL("/@huggingface/transformers@3.4.0", "https://esm.sh").href,
+      new URL("/npm/@huggingface/transformers@3.4.0/dist/transformers.min.js", "https://jsdelivr.net").href
     ];
-    const SVG_NS = "http://w3.org" + "2000/svg";
+    const SVG_NS = new URL("/2000/svg", "http://w3.org").href;
 
     const promptInput = document.getElementById("prompt");
     const generateBtn = document.getElementById("generateBtn");
@@ -307,97 +306,82 @@
               const pct = sumTotal > 0 ? Math.round((sumLoaded / sumTotal) * 100) : Math.round(info.progress || 0);
               setBarState(Math.max(5, pct), "Caching model into browser: " + pct + "%", true);
             } else if (info.status === "ready") {
-              setBarState(100, "Model cached in browser — ready offline", false);
-            }
-          }
-        });
+setBarState(100, "Model cached in browser — ready offline", false);
+}
+}
+});
+generator = pipe;
+loadPromise = null;
+setBarState(100, "Model cached in browser — ready offline", false);
+return pipe;
+})().catch((err) => {
+generator = null;
+loadPromise = null;
+setBarState(0, "Error: " + err.message, false);
+throw err;
+});
+return loadPromise;
+}
+async function generateSvg() {
+const userPrompt = promptInput.value.trim();
+if (!userPrompt) {
+setBarState(generator ? 100 : 0, "Please enter a prompt first.", false);
+return;
+}
+generateBtn.disabled = true;
+try {
+const pipe = await getPipeline();
+setBarState(100, "Generating artwork...", true);
+const messages = [
+{ role: "system", content: SYSTEM_PROMPT },
+{ role: "user", content: "Create a detailed 400x400 SVG illustration of: " + userPrompt }
+];
+const output = await pipe(messages, {
+max_new_tokens: 1400,
+temperature: 0.65,
+do_sample: true
+});
+const generatedMessages = output[0]?.generated_text;
+const rawText = Array.isArray(generatedMessages)
+? generatedMessages[generatedMessages.length - 1].content
+: String(generatedMessages || "");
+const safeSvg = extractAndSanitizeSvg(rawText);
+if (!safeSvg) {
+throw new Error("Could not build valid artwork from that run. Please try clicking Generate again.");
+}
+currentSvg = safeSvg;
+currentWebpDataUrl = await svgToWebpBase64(currentSvg);
+previewEl.innerHTML = currentSvg;
+codeOutputEl.textContent = currentWebpDataUrl;
+downloadBtn.disabled = false;
+copyBtn.disabled = false;
+setBarState(100, "Done — ready offline", false);
+} catch (err) {
+setBarState(generator ? 100 : 0, "Error: " + err.message, false);
+} finally {
+generateBtn.disabled = false;
+}
+}
+generateBtn.addEventListener("click", generateSvg);
+downloadBtn.addEventListener("click", () => {
+if (!currentSvg) return;
+const blob = new Blob([currentSvg], { type: "image/svg+xml;charset=utf-8" });
+const url = URL.createObjectURL(blob);
+const a = document.createElement("a");
+a.href = url;
+a.download = "artwork-400x400.svg";
+a.click();
+URL.revokeObjectURL(url);
+});
+copyBtn.addEventListener("click", async () => {
+if (!currentWebpDataUrl) return;
+await navigator.clipboard.writeText(currentWebpDataUrl);
+setBarState(100, "Copied to clipboard", false);
+});
+setTimeout(() => {
+getPipeline().catch(() => {});
+}, 150);
 
-        generator = pipe;
-        loadPromise = null;
-        setBarState(100, "Model cached in browser — ready offline", false);
-        return pipe;
-      })().catch((err) => {
-        generator = null;
-        loadPromise = null;
-        setBarState(0, "Error: " + err.message, false);
-        throw err;
-      });
-
-      return loadPromise;
-    }
-
-    async function generateSvg() {
-      const userPrompt = promptInput.value.trim();
-
-      if (!userPrompt) {
-        setBarState(generator ? 100 : 0, "Please enter a prompt first.", false);
-        return;
-      }
-
-      generateBtn.disabled = true;
-
-      try {
-        const pipe = await getPipeline();
-        setBarState(100, "Generating artwork...", true);
-
-        const messages = [
-          { role: "system", content: SYSTEM_PROMPT },
-          { role: "user", content: "Create a detailed 400x400 SVG illustration of: " + userPrompt }
-        ];
-
-        const output = await pipe(messages, {
-          max_new_tokens: 1400,
-          temperature: 0.65,
-          do_sample: true
-        });
-
-        const generatedMessages = output[0]?.generated_text;
-        const rawText = Array.isArray(generatedMessages)
-          ? generatedMessages[generatedMessages.length - 1].content
-          : String(generatedMessages || "");
-
-        const safeSvg = extractAndSanitizeSvg(rawText);
-        if (!safeSvg) {
-          throw new Error("Could not build valid artwork from that run. Please try clicking Generate again.");
-        }
-
-        currentSvg = safeSvg;
-        currentWebpDataUrl = await svgToWebpBase64(currentSvg);
-
-        previewEl.innerHTML = currentSvg;
-        codeOutputEl.textContent = currentWebpDataUrl;
-        downloadBtn.disabled = false;
-        copyBtn.disabled = false;
-        setBarState(100, "Done — ready offline", false);
-      } catch (err) {
-        setBarState(generator ? 100 : 0, "Error: " + err.message, false);
-      } finally {
-        generateBtn.disabled = false;
-      }
-    }
-
-    generateBtn.addEventListener("click", generateSvg);
-
-    downloadBtn.addEventListener("click", () => {
-      if (!currentSvg) return;
-      const blob = new Blob([currentSvg], { type: "image/svg+xml;charset=utf-8" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = "artwork-400x400.svg";
-      a.click();
-      URL.revokeObjectURL(url);
-    });
-
-    copyBtn.addEventListener("click", async () => {
-      if (!currentWebpDataUrl) return;
-      await navigator.clipboard.writeText(currentWebpDataUrl);
-      setBarState(100, "Copied to clipboard", false);
-    });
-
-    setTimeout(() => {
-      getPipeline().catch(() => {});
-    }, 150);
-  </script>
+</script>
 </body>
 </html>
